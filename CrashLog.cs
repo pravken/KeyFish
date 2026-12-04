@@ -32,10 +32,12 @@ static class CrashLog
     // the profile, D:\Users\Name or a network path, may carry them too)
     static string Private(string text)
     {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (!string.IsNullOrEmpty(home)) text = Scrub(text, home, "%USERPROFILE%");
         text = Scrub(text, Environment.UserName, "%USERNAME%");
-        return Scrub(text, Environment.MachineName, "%COMPUTERNAME%");
+        text = Scrub(text, Environment.MachineName, "%COMPUTERNAME%");
+        return Scrub(text, Environment.UserDomainName, "%USERDOMAIN%");
     }
 
     // Whole names only: a user called "a" mustn't turn every a in the log into %USERNAME%
@@ -97,7 +99,7 @@ static class CrashLog
                     {
                         string text;
                         try { text = record.FormatDescription(); } catch { text = null; }
-                        if (text == null || text.IndexOf("KeyFish", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        if (text == null || !System.Text.RegularExpressions.Regex.IsMatch(text, @"KeyFish(\.old)?\.exe", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;   // KeyFish's own, not any app with KeyFish in a path
                         // A hang of an older KeyFish: the Store or an installer closing it to update, which versions
                         // up to 2.6.0 didn't answer. Not a crash to report
                         if (text.IndexOf("Hang", StringComparison.OrdinalIgnoreCase) >= 0 && !System.Text.RegularExpressions.Regex.IsMatch(text, @"(?<![\d.])" + System.Text.RegularExpressions.Regex.Escape(ThisVersion) + @"(?![\d])")) continue;

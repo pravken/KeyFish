@@ -14,7 +14,7 @@ static class L
     static readonly string[] Names = { "Русский", "English", "Українська", "Беларуская", "Deutsch", "Polski", "Српски", "Français", "Español" };
 
     static int setting;
-    static Dictionary<string, string> table;
+    static volatile Dictionary<string, string> table;
 
     public static int Setting
     {
@@ -66,11 +66,17 @@ static class L
     {
         if (Ru) return ru;
         string t;
-        return table != null && table.TryGetValue(en, out t) ? t : en;
+        var words = table;   // the language may change on another thread meanwhile
+        return words != null && words.TryGetValue(en, out t) ? t : en;
     }
 
     // A text with values in it: {0}, {1}…
-    public static string F(string ru, string en, params object[] args) { return string.Format(T(ru, en), args); }
+    // A translation with a broken {0} falls back to the built-in text rather than fail
+    public static string F(string ru, string en, params object[] args)
+    {
+        try { return string.Format(T(ru, en), args); }
+        catch (FormatException) { return string.Format(Ru ? ru : en, args); }
+    }
 
     static Dictionary<string, string> Load(string code)
     {

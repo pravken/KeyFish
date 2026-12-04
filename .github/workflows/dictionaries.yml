@@ -34,9 +34,11 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}   # through the environment, never pasted into the script
         run: |
+          if ($env:REF_NAME -notmatch '^dictionaries-\d+$') { throw "Unexpected tag name: $env:REF_NAME" }
           $notes = "Extended dictionaries for KeyFish: the words of the full FrequencyWords lists (by Hermit Dave, CC BY-SA 4.0) " +
                    "that the built-in ones don't have. KeyFish downloads them when you ask in Settings and checks them against dictionaries.sha256.`n`n" +
                    "Расширенные словари для KeyFish. KeyFish скачивает их по кнопке в настройках и сверяет с dictionaries.sha256.`n`n" +
                    "Built by GitHub Actions from commit ${{ github.sha }}."
-          gh release create "${{ github.ref_name }}" (Get-ChildItem dist/dictionaries/*).FullName --title "${{ github.ref_name }}" --notes $notes --latest=false
+          gh release create $env:REF_NAME (Get-ChildItem dist/dictionaries/*).FullName --title $env:REF_NAME --notes $notes --latest=false

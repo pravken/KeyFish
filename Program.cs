@@ -181,7 +181,7 @@ partial class App : ApplicationContext
                         File.Exists(Path.Combine(exeDir, "exclusions.txt")));
             if (own)
             {
-                using (new FileStream(Path.Combine(exeDir, "~keyfish-write-test.tmp"), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                using (new FileStream(Path.Combine(exeDir, "~keyfish-write-test-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp"), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
                 return exeDir;
             }
         }
@@ -426,6 +426,15 @@ partial class App : ApplicationContext
     // the introduction) rather than Settings over it
     void ShowSettingsNow()
     {
+        // A hotkey at work pumps messages while it waits for the window: Settings opened now would stand over it, and
+        // its keys and clipboard would wait until Settings closes. They open once the hotkey is done
+        if (busy)
+        {
+            var later = new System.Windows.Forms.Timer { Interval = 100 };
+            later.Tick += (s, e) => { if (busy) return; later.Stop(); later.Dispose(); ShowSettingsNow(); };
+            later.Start();
+            return;
+        }
         if (settingsForm != null)
         {
             if (settingsForm.WindowState == FormWindowState.Minimized) settingsForm.WindowState = FormWindowState.Normal;
@@ -940,6 +949,7 @@ partial class App : ApplicationContext
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SaveStats();
         FlushRestore();
+        RestoreNow();   // Windows closing in the middle of a hotkey: the user's clipboard back before KeyFish goes
         FileQueue.Flush(2000);
         tray.Visible = false;
         hotkeys.UnregisterAll();
@@ -1020,20 +1030,25 @@ static class Packaged
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KeyFish");
     }
 
-    // KeyFish's own files and folders (word lists, sounds, dictionaries, backups); not programs or anything else
-    static readonly string[] Folders = { "sounds", "dictionaries", "backups" };
+    // KeyFish's own files and folders, by name: the old copy may have lived in Downloads or on the Desktop, among the
+    // user's other files, which stay where they are
+    public static readonly string[] OwnFiles = { "exclusions.txt", "ignored-words.txt", "learned-words.txt", "replacements.txt", "app-layouts.txt", "no-auto-layouts.txt" };
+    public static readonly string[][] OwnFolders = { new[] { "sounds", "*.wav" }, new[] { "dictionaries", "*.txt.gz" }, new[] { "backups", "settings-*.zip" } };
 
-    static void Copy(string from, string to)
+    public static void Copy(string from, string to)
     {
-        foreach (string f in Directory.GetFiles(from, "*.txt"))
-            try { File.Copy(f, Path.Combine(to, Path.GetFileName(f)), false); } catch { }
-        foreach (string sub in Folders)
+        foreach (string name in OwnFiles)
         {
-            string src = Path.Combine(from, sub);
+            string f = Path.Combine(from, name);
+            if (File.Exists(f)) try { File.Copy(f, Path.Combine(to, name), false); } catch { }
+        }
+        foreach (var folder in OwnFolders)
+        {
+            string src = Path.Combine(from, folder[0]);
             if (!Directory.Exists(src)) continue;
-            string dst = Path.Combine(to, sub);
+            string dst = Path.Combine(to, folder[0]);
             Directory.CreateDirectory(dst);
-            foreach (string f in Directory.GetFiles(src))
+            foreach (string f in Directory.GetFiles(src, folder[1]))
                 try { File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), false); } catch { }
         }
     }

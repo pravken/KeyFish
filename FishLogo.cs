@@ -472,6 +472,7 @@ class Aquarium : Control
         else FishLogo.Draw(g, new RectangleF(0, 0, fishSize, fishSize), false, tail, 1, (float)(t * 0.6 % 1));
         g.Restore(state);
         g.Clip = clip;
+        clip.Dispose();
     }
 
     protected override void Dispose(bool disposing)

@@ -231,7 +231,8 @@ public static class TextActions
     public static string Yo(string text)
     {
         var map = YoWords();
-        string s = Regex.Replace(text, @"\b([Вв])се-таки\b", m => m.Groups[1].Value + "сё-таки");
+        // "все-таки" in any case (ВСЕ-ТАКИ, Все-таки), its е the only letter changed
+        string s = Regex.Replace(text, @"\bвсе-таки\b", m => m.Value.Substring(0, 2) + (m.Value[2] == 'Е' ? 'Ё' : 'ё') + m.Value.Substring(3), RegexOptions.IgnoreCase);
         return Regex.Replace(s, @"\p{L}+", m =>
         {
             string w = m.Value, yo;
@@ -253,12 +254,28 @@ public static class TextActions
     };
 
     static Dictionary<string, string> yoWords;
+    static LangModel yoModel;
 
     // The Russian word list's words with ё, by their spelling without it: those written with ё at least a fifth as
-    // often as without it (ещё, её; not лёт for лет), and of three letters or more, but её
+    // often as without it (ещё, её; not лёт for лет), and of three letters or more, but её. Taken from the loaded
+    // Russian model when there is one (made again when the model is, after a dictionary is added or removed)
     static Dictionary<string, string> YoWords()
     {
-        if (yoWords != null) return yoWords;
+        var model = Detector.Loaded("ru");
+        if (yoWords != null && (model == null || model == yoModel)) return yoWords;
+        if (model != null)
+        {
+            var fromModel = new Dictionary<string, string>();
+            foreach (string w in model.WordsWith('ё'))
+            {
+                if (w.Length < 3 && w != "её") continue;
+                string plain = w.Replace('ё', 'е');
+                if (YoAmbiguous.Contains(plain) || model.Count(w) * 5 < model.Count(plain)) continue;
+                fromModel[plain] = w;
+            }
+            yoModel = model;
+            return yoWords = fromModel;
+        }
         var counts = new Dictionary<string, long>();
         foreach (string line in Detector.Source("ru"))
         {
@@ -288,7 +305,8 @@ public static class TextActions
     {
         var words = Words(text);
         if (words.Count == 0) return text;
-        var ti = CultureInfo.CurrentCulture.TextInfo;
+        // Names in code are the same on every computer: no Turkish dotless ı from "userId" (user_ıd) on a Turkish Windows
+        var ti = CultureInfo.InvariantCulture.TextInfo;
         Func<string, string> cap = w => ti.ToUpper(w[0]) + w.Substring(1);
         switch (style)
         {
@@ -306,7 +324,7 @@ public static class TextActions
     {
         var words = new List<string>();
         var sb = new StringBuilder();
-        Action flush = () => { if (sb.Length > 0) { words.Add(sb.ToString().ToLower(CultureInfo.CurrentCulture)); sb.Clear(); } };
+        Action flush = () => { if (sb.Length > 0) { words.Add(sb.ToString().ToLowerInvariant()); sb.Clear(); } };
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];

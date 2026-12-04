@@ -115,6 +115,7 @@ public static class Transliterator
     };
 
     const string Vowels = "aeiouаеёиоуыэюяіїєαεηιουω";
+    static readonly char[] RussianOnly = "йщыэюяёъьЙЩЫЭЮЯЁЪЬ".ToCharArray();
 
     // lang: the language of the user's other layout (ru, uk, be, sr-cyrl, el), for text going from Latin
     public static string Convert(string text) { return Convert(text, "ru"); }
@@ -124,6 +125,8 @@ public static class Transliterator
         string source = SourceLanguage(text);
         // Ukrainian and Belarusian words without their own letters (знешкодження) look Russian: the user's layout decides
         if (source == "ru" && (lang == "uk" || lang == "be")) source = lang;
+        // Serbian words without ђ ј љ њ ћ џ (човек, хвала) too, unless a letter Serbian lacks shows the text is Russian
+        if (source == "ru" && lang == "sr-cyrl" && text.IndexOfAny(RussianOnly) < 0) source = lang;
         return source != null ? ToLatin(text, source) : FromLatin(text, lang);
     }
 

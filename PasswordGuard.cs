@@ -273,8 +273,10 @@ class PasswordGuardClient
 
     void ScheduleStart(int delayMs)
     {
+        // Started only once the variable holds it: a callback that came first would find it null
         System.Threading.Timer timer = null;
-        timer = new System.Threading.Timer(_ => { timer.Dispose(); Start(); }, null, delayMs, Timeout.Infinite);
+        timer = new System.Threading.Timer(_ => { var t = timer; if (t != null) t.Dispose(); Start(); }, null, Timeout.Infinite, Timeout.Infinite);
+        timer.Change(delayMs, Timeout.Infinite);
     }
 }
 
@@ -403,6 +405,7 @@ static class PasswordGuardProcess
     // Is the text there just before the caret (allowing for 40 characters typed since)? See PasswordGuardClient.Verify
     static int TextBeforeCaret(string expected)
     {
+        if (string.IsNullOrEmpty(expected)) return 0;   // a question being cleared: nothing to find, not "found"
         var element = System.Windows.Automation.AutomationElement.FocusedElement;
         if (element == null || (bool)element.GetCurrentPropertyValue(System.Windows.Automation.AutomationElement.IsPasswordProperty)) return 0;
         string near = null;
@@ -514,7 +517,14 @@ static class PasswordGuardProcess
 // subtracting
 static class GuardClock
 {
-    public static int Now { get { return (int)(System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency); } }
+    public static int Now
+    {
+        get
+        {
+            long ts = System.Diagnostics.Stopwatch.GetTimestamp(), f = System.Diagnostics.Stopwatch.Frequency;
+            return (int)((ts / f) * 1000 + (ts % f) * 1000 / f);   // without the overflow of ts * 1000 after a long uptime
+        }
+    }
 
     // The time a check carries: never 0, which means "no check"
     public static int Stamp() { int now = Now; return now == 0 ? 1 : now; }

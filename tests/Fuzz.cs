@@ -23,7 +23,8 @@ using System.Windows.Forms;
 // run at once, with the input printed
 static class Fuzz
 {
-    const int SlowMs = 1000, HangMs = 20000;
+    const int HangMs = 20000;
+    static int SlowMs = 1000;   // the fifth argument changes it (a slower shared machine)
 
     static Random rnd;
     static int seed = 20261113;
@@ -54,6 +55,7 @@ static class Fuzz
         string data = args.Length > 0 ? args[0] : "data", layoutDir = args.Length > 1 ? args[1] : Path.Combine("tests", "layouts");
         if (args.Length > 2) seed = int.Parse(args[2]);
         if (args.Length > 3) times = double.Parse(args[3], CultureInfo.InvariantCulture);
+        if (args.Length > 4) SlowMs = int.Parse(args[4], CultureInfo.InvariantCulture);
         Detector.Source = l => File.ReadAllLines(Path.Combine(data, l + ".txt"), Encoding.UTF8);
         new Thread(Watch) { IsBackground = true }.Start();
 
@@ -126,7 +128,7 @@ static class Fuzz
         }
         Interlocked.Exchange(ref startedAt, 0);
         long ms = clock.ElapsedMilliseconds - t0;
-        if (ms > SlowMs) Fail(name + ": over a second", input, ms + " ms");
+        if (ms > SlowMs) Fail(name + ": over " + SlowMs + " ms", input, ms + " ms");
     }
 
     static string Where(Exception e)

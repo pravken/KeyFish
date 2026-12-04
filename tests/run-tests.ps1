@@ -17,7 +17,9 @@ $bin = Join-Path $PSScriptRoot 'bin'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 New-Item -ItemType Directory -Force $bin | Out-Null
 & $csc /nologo /codepage:65001 /target:winexe /out:"$bin\Typer.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "$PSScriptRoot\Typer.cs"
+if ($LASTEXITCODE -ne 0) { throw "Typer.exe doesn't build" }
 & $csc /nologo /codepage:65001 /out:"$bin\BrowserTyper.exe" "$PSScriptRoot\BrowserTyper.cs"
+if ($LASTEXITCODE -ne 0) { throw "BrowserTyper.exe doesn't build" }
 Copy-Item "$PSScriptRoot\pw.html", "$PSScriptRoot\tx.html" $bin -Force
 
 # The user's files and settings are backed up to tests\backup before the tests change them. The copy is on disk,
@@ -277,3 +279,5 @@ finally {
   elseif (Test-Path $userCopy) { explorer.exe $userCopy }
   "tests finished"
 }
+# The number of failed tests is the exit code (0: all passed), for scripts that run this one
+if ($total) { exit ($total - $pass) }

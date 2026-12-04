@@ -239,7 +239,7 @@ static class StressTyper
             foreach (string line in script.Split('\n'))
             {
                 int tab = line.IndexOf('\t');
-                if (tab > 0) parts.Add(new KeyValuePair<string, string>(line.Substring(0, tab), line.Substring(tab + 1).TrimEnd('\r').Replace("\r", "\r")));
+                if (tab > 0) parts.Add(new KeyValuePair<string, string>(line.Substring(0, tab), line.Substring(tab + 1).TrimEnd('\r').Replace("\\r", "\r")));
             }
         else parts.Add(new KeyValuePair<string, string>("00000409", script));
         // Each layout loaded once: loading the same one again for every word made Windows hand back another one at times

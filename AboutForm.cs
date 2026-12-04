@@ -73,7 +73,15 @@ class AboutForm : Form
         }
         ClientSize = new Size(W, y + 22 + 34 + 24);
         KeyPreview = true;
-        KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter) Close(); };
+        // Enter on Donate or What's new presses that button only: the window used to close at once as well
+        KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.Escape || (e.KeyCode == Keys.Enter && !(ActiveControl is RoundButton && ActiveControl != ok)))
+            {
+                e.Handled = true;
+                Close();
+            }
+        };
         Theme.SolidLabels(this);
         Theme.ScaleWindow(this);
     }
@@ -490,7 +498,7 @@ class IntroForm : Form
             Controls.Add(p);
         }
         title = new SmoothLabel { Font = Theme.Section, ForeColor = Theme.Text, AutoSize = false, Location = new Point(32, 112), Size = new Size(456, 30), TextAlign = ContentAlignment.MiddleCenter };
-        text = new SmoothLabel { Font = Theme.Body, ForeColor = Theme.SubText, AutoSize = false, Location = new Point(48, 146), Size = new Size(424, 90), TextAlign = ContentAlignment.TopCenter };
+        text = new SmoothLabel { Font = Theme.Body, ForeColor = Theme.SubText, AutoSize = false, Location = new Point(48, 146), Size = new Size(424, 122), TextAlign = ContentAlignment.TopCenter };
         // Which step this is: one dot per step, the current one filled with the accent color
         dots = new Panel { Location = new Point(32, 276), Size = new Size(80, 34), BackColor = Theme.Back };
         dots.Paint += (s, e) =>

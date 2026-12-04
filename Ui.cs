@@ -811,6 +811,9 @@ class NavList : Control
     int At(Point p) { int i = p.Y / ItemHeight; return i >= 0 && i < Items.Count ? i : -1; }
     protected override void OnMouseMove(MouseEventArgs e) { int i = At(e.Location); if (i != hover) { hover = i; Invalidate(); } Cursor = i >= 0 ? Cursors.Hand : Cursors.Default; base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
+    // The dotted frame of the keyboard focus comes and goes with it
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
     protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.Location); if (i >= 0) { Focus(); Selected = i; } base.OnMouseDown(e); }
     protected override bool IsInputKey(Keys k) { return k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
 
@@ -828,7 +831,7 @@ class NavList : Control
         g.Clear(BackColor);
         for (int i = 0; i < Items.Count; i++)
         {
-            var r = new Rectangle(4, i * ItemHeight + 2, Width - 8, ItemHeight - 4);
+            var r = new Rectangle(Theme.S(4), i * ItemHeight + Theme.S(2), Width - Theme.S(8), ItemHeight - Theme.S(4));
             if (i == selected || i == hover)
                 using (var path = Theme.Rounded(r, 4))
                 using (var b = new SolidBrush(i == selected ? Theme.Selected : Theme.Hover)) g.FillPath(b, path);
@@ -838,8 +841,8 @@ class NavList : Control
                 using (var b = new SolidBrush(Theme.AccentFill)) g.FillPath(b, path);
             Color under = i == selected ? Theme.Selected : i == hover ? Theme.Hover : BackColor;
             Color ink = i == selected ? Theme.OnSelected : Theme.Text;
-            Theme.SmoothText(g, Items[i].Item1, icons, new Rectangle(r.X + 10, r.Y + 1, 28, r.Height), ink, true, false);
-            Theme.SmoothText(g, Items[i].Item2, Font, new Rectangle(r.X + 44, r.Y, r.Width - 48, r.Height), ink, false);
+            Theme.SmoothText(g, Items[i].Item1, icons, new Rectangle(r.X + Theme.S(10), r.Y + 1, Theme.S(28), r.Height), ink, true, false);
+            Theme.SmoothText(g, Items[i].Item2, Font, new Rectangle(r.X + Theme.S(44), r.Y, r.Width - Theme.S(48), r.Height), ink, false);
             if (Focused && ShowFocusCues && i == selected)
                 using (var p = new Pen(Theme.Text) { DashStyle = DashStyle.Dot }) g.DrawRectangle(p, r);
         }
@@ -1330,7 +1333,7 @@ class ThemedMessage : Form
         for (int i = choices.Count - 1; i >= 0; i--)
         {
             var c = choices[i];
-            int w = Math.Max(104, TextRenderer.MeasureText(c.Item1, Theme.Body).Width + 28);
+            int w = Math.Max(104, (int)(TextRenderer.MeasureText(c.Item1, Theme.Body).Width / Theme.Scale) + 28);
             var b = new RoundButton { Text = c.Item1, AccentStyle = i == 0, Size = new Size(w, 34) };
             x -= b.Width;
             b.Location = new Point(x, y);

@@ -48,6 +48,7 @@ static class UnitTests
         Run("Text actions", () => TextActionTests());
         Run("Calculator", () => CalcTests());
         Run("Windows", () => WindowTests());
+        Run("Regressions", () => RegressionTests());
         if (Directory.Exists("i18n")) Run("Translations", () => TranslationTests());
         if (Directory.Exists("i18n")) Run("Source encoding", () => EncodingTests());
 
@@ -71,6 +72,107 @@ static class UnitTests
         }
     }
 
+    // Each one a bug that was found and fixed (the Gemini review of 2.6.3): it stays fixed
+    static void RegressionTests()
+    {
+        var en = Detector.Load("en");
+        var ru = Detector.Load("ru");
+        var uk = Detector.Load("uk");
+
+        // Only marks typed, or a unit with a capital inside (kB): not a word typed in the wrong layout
+        True(".... isn't юююю", !Detector.ShouldConvert("....", "юююю", en, ru));
+        True(";;;; isn't жжжж", !Detector.ShouldConvert(";;;;", "жжжж", en, ru));
+        True(",,,, isn't бббб", !Detector.ShouldConvert(",,,,", "бббб", en, ru));
+        foreach (var unit in new[] { new[] { "kB", "лИ" }, new[] { "pF", "зА" }, new[] { "nM", "тЬ" }, new[] { "dS", "вЫ" } })
+            True(unit[0] + " stays", !Detector.ShouldConvert(unit[0], unit[1], en, ru));
+        True("ds is still вы", Detector.ShouldConvert("ds", "вы", en, ru));
+        True("ghbdtn is still привет", Detector.ShouldConvert("ghbdtn", "привет", en, ru));
+
+        // An apostrophe inside a Ukrainian word doesn't stop the comma at its end
+        Is("п'ять, typed in English", Detector.KeepPunctuation("п'ятьб", uk, "uk", ','), "п'ять,");
+
+        // Serbian Cyrillic by Serbian rules; Russian text by Russian ones even with Serbian chosen
+        Is("Serbian: хвала човек", Transliterator.Convert("хвала човек", "sr-cyrl"), "hvala čovek");
+        Is("Russian with ы stays Russian", Transliterator.Convert("мы", "sr-cyrl"), "my");
+
+        // ё in a word written in capitals with a hyphen
+        Is("yo: ВСЕ-ТАКИ", TextActions.Yo("ВСЕ-ТАКИ"), "ВСЁ-ТАКИ");
+
+        // A name for code on Turkish Windows: I isn't lowered to dotless ı
+        var was = System.Threading.Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            Is("code name on Turkish Windows", TextActions.CodeName("userId", TextActions.Code.Snake), "user_id");
+            Is("kebab on Turkish Windows", TextActions.CodeName("ID Info", TextActions.Code.Kebab), "id-info");
+        }
+        finally { System.Threading.Thread.CurrentThread.CurrentCulture = was; }
+
+        // US-International: Shift+' is the diaeresis dead key (ä, ö, ü)
+        var combining = typeof(LayoutTable).GetMethod("Combining", BindingFlags.NonPublic | BindingFlags.Static);
+        Is("\" is the diaeresis", (char)combining.Invoke(null, new object[] { '"' }), '\u0308');
+
+        // A password a password manager put in the clipboard is never put back; KeyFish's own text marked so is
+        True("password manager's mark: sensitive", Clip.IsSensitive(new[] { "CF_UNICODETEXT", "ExcludeClipboardContentFromMonitorProcessing" }));
+        True("Clipboard Viewer Ignore: sensitive", Clip.IsSensitive(new[] { "Clipboard Viewer Ignore" }));
+        True("KeyFish's own text: not", !Clip.IsSensitive(new[] { "ExcludeClipboardContentFromMonitorProcessing", "KeyFish.Clipboard" }));
+        True("plain text: not", !Clip.IsSensitive(new[] { "CF_UNICODETEXT" }));
+
+        // Tab moves on from a hotkey field; Ctrl+Tab can be a hotkey
+        True("Tab moves on", HotkeyBox.IsTabMove(Keys.Tab));
+        True("Shift+Tab moves back", HotkeyBox.IsTabMove(Keys.Tab | Keys.Shift));
+        True("Ctrl+Tab is a hotkey", !HotkeyBox.IsTabMove(Keys.Tab | Keys.Control));
+        True("a letter is a hotkey", !HotkeyBox.IsTabMove(Keys.K | Keys.Control));
+
+        // Right Ctrl, right Alt and Win are extended keys: sent without the flag they come as the left ones
+        Is("right Ctrl extended", W.ExtendedFlag(0xA3), 1u);
+        Is("right Alt extended", W.ExtendedFlag(0xA5), 1u);
+        Is("Win extended", W.ExtendedFlag(0x5B), 1u);
+        Is("left Ctrl not", W.ExtendedFlag(0xA2), 0u);
+        Is("left Shift not", W.ExtendedFlag(0xA0), 0u);
+
+        // The Store version's first start copies only KeyFish's own files from the portable folder, not every .txt there
+        string from = Path.Combine(Path.GetTempPath(), "keyfish-test-from-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+        string to = Path.Combine(Path.GetTempPath(), "keyfish-test-to-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+        try
+        {
+            Directory.CreateDirectory(from);
+            Directory.CreateDirectory(to);
+            File.WriteAllText(Path.Combine(from, "replacements.txt"), "a\tb");
+            File.WriteAllText(Path.Combine(from, "notes.txt"), "someone else's");
+            File.WriteAllText(Path.Combine(from, "passwords.txt"), "someone else's");
+            Directory.CreateDirectory(Path.Combine(from, "sounds"));
+            File.WriteAllText(Path.Combine(from, "sounds", "fix.wav"), "RIFF");
+            File.WriteAllText(Path.Combine(from, "sounds", "other.txt"), "no");
+            Packaged.Copy(from, to);
+            True("own file copied", File.Exists(Path.Combine(to, "replacements.txt")));
+            True("own sound copied", File.Exists(Path.Combine(to, "sounds", "fix.wav")));
+            True("other files left", !File.Exists(Path.Combine(to, "notes.txt")) && !File.Exists(Path.Combine(to, "passwords.txt")));
+            True("other files in an own folder left", !File.Exists(Path.Combine(to, "sounds", "other.txt")));
+            foreach (string name in Packaged.OwnFiles) True("own file name: " + name, name.EndsWith(".txt") && !name.Contains("\\") && !name.Contains("/"));
+        }
+        finally
+        {
+            try { Directory.Delete(from, true); } catch { }
+            try { Directory.Delete(to, true); } catch { }
+        }
+
+        // The crash log: nothing to scrub is no error, and the domain is hidden like the user's name
+        var scrub = typeof(CrashLog).GetMethod("Private", BindingFlags.NonPublic | BindingFlags.Static);
+        Is("crash log: null", (string)scrub.Invoke(null, new object[] { null }), "");
+        string domain = Environment.UserDomainName;
+        if (!string.IsNullOrEmpty(domain) && domain.Length >= 2)
+            True("crash log: the domain hidden", !((string)scrub.Invoke(null, new object[] { "at " + domain + " x" })).Contains(domain));
+
+        // A translation with a broken {0} doesn't fail
+        Is("L.F works", L.F("{0} шт.", "{0} pcs", 3).Length > 0, true);
+
+        // GuardClock without the overflow after a long uptime: moves forward with Stopwatch
+        int a = GuardClock.Now;
+        System.Threading.Thread.Sleep(20);
+        int b = GuardClock.Now;
+        True("GuardClock moves forward (" + (b - a) + " ms)", b - a >= 15 && b - a < 1000);
+    }
     static void Run(string group, Action tests)
     {
         try { tests(); }

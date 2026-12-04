@@ -970,6 +970,9 @@ class KeyboardWatcher
         guard.Read(out password, out checkedAt);
         if (password) return false;
         if (!GuardClock.After(checkedAt, wordStartedAt)) { earlyWaited = true; return false; }
+        // The focus moved since the word began (a page putting it into its password field): the check says nothing
+        // about where the rest of the word goes. The word end decides, after a check made then (see OnWordEndCore)
+        if (guard.FocusChanges != wordFocusSeq) return false;
         var lastKey = word[word.Count - 1];
         if (current.IsDead(lastKey)) return false;
         string typed = Shown(word, wordLayouts, current);
@@ -1995,6 +1998,8 @@ class KeyboardWatcher
         Diagnose(job.Hwnd, "fix withdrawn: " + (clicked ? "a click moved the caret before it was typed" : why));
         if (clicked) return;
         Explain(job.Hwnd, "not-checked");
+        // A fix whose space or Enter is on screen already (an accepted hint, a typo fix): nothing to type back
+        if (!job.OwnsTerminator) return;
         Execute(new Job { Text = "", TerminatorVk = job.TerminatorVk, Hwnd = job.Hwnd, Gen = job.Gen });
     }
 
@@ -2024,11 +2029,15 @@ class KeyboardWatcher
         var inputs = new List<W.INPUT>();
         if (job.CtrlComboVk != 0)
         {
-            // Ctrl is physically down (it can't have been released: that would have cleared ctrlLifted first),
-            // so pressing it logically again can't leave it stuck; the physical release will lift it
-            W.AddKeyDown(inputs, (W.GetAsyncKeyState(0xA3) & 0x8000) != 0 ? 0xA3 : 0xA2);   // the side the user holds
+            // Ctrl was down when this was queued; the side the user holds is taken from the hook, since the undo before
+            // this let go of both sides and GetAsyncKeyState no longer tells them apart
+            int side = W.HoldsRightCtrl ? 0xA3 : 0xA2;
+            inputs.Add(W.Key((ushort)side, 0, W.ExtendedFlag(side)));
             W.AddKey(inputs, job.CtrlComboVk);
             W.Send(inputs);
+            // Let go of meanwhile (a slow undo in Notepad takes a moment): its physical release came before this press
+            // and won't lift it, so it is lifted here. Checked after sending, so a release just now isn't missed
+            if (!W.HoldsCtrl) W.Send(new List<W.INPUT> { W.Key((ushort)side, 0, W.ExtendedFlag(side) | 2) });
             return;
         }
         // The user switched windows in the meantime: typing there would erase and write into the wrong text
@@ -2772,7 +2781,7 @@ static class W
         return sb.ToString();
     }
 
-    static INPUT Key(ushort vk, ushort scan, uint flags)
+    public static INPUT Key(ushort vk, ushort scan, uint flags)
     {
         var i = new INPUT { type = 1 };
         i.u.ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags, dwExtraInfo = Marker };
@@ -3001,14 +3010,23 @@ static class W
     }
 
     // Makes a modifier (its left and right keys) match what a held key needs; undo gets the inputs that restore it
+    // Right Ctrl and Alt and both Win keys go with KEYEVENTF_EXTENDEDKEY, as the keyboard sends them (see ModFlags).
+    // Alt or Win let go of alone would open the menu or Start: the unassigned key 0xE8 goes first, as in Lift
     static void Modifier(List<INPUT> list, List<INPUT> undo, bool want, int left, int right)
     {
         bool l = (GetAsyncKeyState(left) & 0x8000) != 0, r = (GetAsyncKeyState(right) & 0x8000) != 0;
         if (want == (l || r)) return;
-        if (want) { list.Add(Key((ushort)left, 0, 0)); undo.Add(Key((ushort)left, 0, 2)); return; }
-        if (l) { list.Add(Key((ushort)left, 0, 2)); undo.Add(Key((ushort)left, 0, 0)); }
-        if (r) { list.Add(Key((ushort)right, 0, 2)); undo.Add(Key((ushort)right, 0, 0)); }
+        if (want) { list.Add(Key((ushort)left, 0, ExtendedFlag(left))); undo.Add(Key((ushort)left, 0, ExtendedFlag(left) | 2)); return; }
+        if (left == 0xA4 || left == 0x5B) AddKey(list, 0xE8);
+        if (l) { list.Add(Key((ushort)left, 0, ExtendedFlag(left) | 2)); undo.Add(Key((ushort)left, 0, ExtendedFlag(left))); }
+        if (r) { list.Add(Key((ushort)right, 0, ExtendedFlag(right) | 2)); undo.Add(Key((ushort)right, 0, ExtendedFlag(right))); }
     }
+
+    public static uint ExtendedFlag(int vk) { return vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C ? 1u : 0u; }
+
+    // The user holds right Ctrl, as the hook saw it (keys KeyFish sends don't change this, unlike GetAsyncKeyState)
+    public static bool HoldsRightCtrl { get { return (heldMods & 0x08) != 0; } }
+    public static bool HoldsCtrl { get { return (heldMods & CtrlKeys) != 0; } }
 
     // Asks the app to switch the layout (WM_INPUTLANGCHANGEREQUEST), through the IME window of the focused control's
     // thread: it takes the request in dialogs, consoles and Store apps alike, where the top window may ignore it. If the

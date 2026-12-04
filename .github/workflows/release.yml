@@ -11,10 +11,18 @@ permissions:
   attestations: write
 
 jobs:
+  # The same checks as on every push: a release isn't built from a commit that fails them
+  check:
+    uses: ./.github/workflows/check.yml
+
   release:
+    needs: check
     runs-on: windows-latest
     # A GitHub environment: in the repository settings it can require an approval before each release is built
     environment: release
+    # The tag name reaches the scripts through the environment, never pasted into them
+    env:
+      REF_NAME: ${{ github.ref_name }}
     steps:
       # Pinned to an exact commit, not a tag, so a moved tag can't get into the build
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,9 +32,13 @@ jobs:
       - name: Check that the tag matches Version.cs
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}".TrimStart('v')
-          $version = (Select-String -Path Version.cs -Pattern 'AssemblyInformationalVersion\("([^"]+)"\)').Matches[0].Groups[1].Value
-          if ($tag -ne $version) { throw "Tag v$tag does not match Version.cs ($version)" }
+          if ($env:REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Unexpected tag name: $env:REF_NAME" }
+          $tag = $env:REF_NAME.TrimStart('v')
+          foreach ($attr in 'AssemblyInformationalVersion', 'AssemblyVersion', 'AssemblyFileVersion') {
+            $version = (Select-String -Path Version.cs -Pattern ($attr + '\("([^"]+)"\)')).Matches[0].Groups[1].Value
+            $want = if ($attr -eq 'AssemblyInformationalVersion') { $tag } else { "$tag.0" }
+            if ($version -ne $want) { throw "Tag v$tag does not match $attr in Version.cs ($version)" }
+          }
 
       - name: Build
         shell: cmd
@@ -48,7 +60,7 @@ jobs:
       - name: Release notes from the changelogs
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = $env:REF_NAME.TrimStart('v')
           function Section($file) {
             $lines = Get-Content $file -Encoding utf8
             # "2.1.0 2026-10-29" starts the version; "New:" lines are its groups, "• " lines its changes
@@ -70,8 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          gh release create "${{ github.ref_name }}" KeyFish.exe KeyFish.exe.sha256 --title "KeyFish $version" --notes-file notes.md
+          $version = $env:REF_NAME.TrimStart('v')
+          gh release create $env:REF_NAME KeyFish.exe KeyFish.exe.sha256 --title "KeyFish $version" --notes-file notes.md
 
       # The same KeyFish.exe packed for the Microsoft Store, after the release: a failure here can't hold the exe back.
       # Not a release asset: unsigned, it installs nowhere; it is uploaded to Partner Center, and the Store signs it

@@ -232,6 +232,19 @@ public class LangModel
         return 0;
     }
 
+    // The words that have the letter c (the Russian words with ё, for the text menu): read from the loaded model, so the
+    // word lists aren't unpacked and parsed a second time
+    public List<string> WordsWith(char c)
+    {
+        var found = new List<string>();
+        for (int i = 0; i < counts.Length; i++)
+        {
+            int s = starts[i], e = starts[i + 1];
+            if (Array.IndexOf(text, c, s, e - s) >= 0) found.Add(new string(text, s, e - s));
+        }
+        return found;
+    }
+
     // Made now, while loading, rather than on the first word in the keyboard hook: Greek's table of words without accents
     public void WarmUp() { if (Lang == "el") Bares(); }
 
@@ -556,8 +569,10 @@ public static class Detector
         // A capital right after a small letter at the very end ("чтоБ" from "xnj;" typed in the German layout, where
         // ";" is Shift+,): no word ends so, it is the mark that was typed
         if (char.IsUpper(result[result.Length - 1]) && char.IsLower(result[result.Length - 2])) return result.Substring(0, result.Length - 1) + typedLast;
-        string full = Core(result, lang), head = Core(result.Substring(0, result.Length - 1), lang);
-        if (string.IsNullOrEmpty(full) || string.IsNullOrEmpty(head) || head.Length < 2 || model.Count(full) > 0 || model.Count(head) == 0) return result;
+        // Words with an apostrophe too ("п'ятьб" from g`znm, on the Ukrainian layout): Letters reads them as the dictionary has them
+        long countFull, countHead;
+        string full = Letters(result, model, out countFull), head = Letters(result.Substring(0, result.Length - 1), model, out countHead);
+        if (string.IsNullOrEmpty(full) || string.IsNullOrEmpty(head) || head.Length < 2 || countFull > 0 || countHead == 0) return result;
         return result.Substring(0, result.Length - 1) + typedLast;
     }
 
@@ -581,6 +596,13 @@ public static class Detector
         while (a < b && LeadPunct.IndexOf(alt[a]) >= 0) a++;
         while (b > a && TrailPunct.IndexOf(alt[b - 1]) >= 0) b--;
         return a == b ? Core(typed, lang) : Core(typed.Substring(a, b - a), lang);
+    }
+
+    static bool HasInnerCapital(string s)
+    {
+        for (int i = 1; i < s.Length; i++)
+            if (char.IsLower(s[i - 1]) && char.IsUpper(s[i])) return true;
+        return false;
     }
 
     static bool HasInnerApostrophe(string s)
@@ -687,6 +709,11 @@ public static class Detector
         if (typed.Length == 0) return false;   // nothing typed (the first letter is looked at below)
         string t = TypedCore(typed, alt, T.Lang), a = Letters(alt, A, out ca);
         if (string.IsNullOrEmpty(a)) return false;
+        // Only marks were typed (";;;;", "....", ",,,,"): what the other layout makes of their keys (жжжж, юююю) is no word
+        if (t != null && t.Length == 0) return false;
+        // A capital right after a small letter in a word this short is a unit or a name in code (kB, pF, nM, dS),
+        // and the other layout would give nonsense in mixed case ("лИ", "зА")
+        if (t != null && t.Length <= 3 && HasInnerCapital(typed)) return false;
         // What was typed has an apostrophe inside and is a word with it (don't, l'homme, п'ять)
         if (t == null)
         {

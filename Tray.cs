@@ -497,11 +497,12 @@ partial class App
                     act = () => watcher.LearnWord(verdict.Word);
                     break;
             }
-            var item = new ToolStripMenuItem(head + reason);
+            // "&" in a word or an app name is shown as typed, not as a mnemonic underline
+            var item = new ToolStripMenuItem((head + reason).Replace("&", "&&"));
             if (act != null)
             {
                 ThemedMenuRenderer.Apply(item.DropDown);
-                var fix = new ToolStripMenuItem(action);
+                var fix = new ToolStripMenuItem(action.Replace("&", "&&"));
                 fix.Click += (s, e) => act();
                 // The exclusions and the full-screen switch: Settings open would write their own copy over them on Apply,
                 // as for the exclusion item above. Word lists are merged on Apply, so those actions stay
@@ -592,7 +593,9 @@ partial class App
     {
         if (e.Category != UserPreferenceCategory.General && e.Category != UserPreferenceCategory.Color && e.Category != UserPreferenceCategory.VisualStyle &&
             e.Category != UserPreferenceCategory.Accessibility) return;   // Accessibility: high contrast on or off
-        if (Theme.Refresh()) RebuildMenu();
+        if (!Theme.Refresh()) return;
+        RebuildMenu();
+        if (settingsForm != null) settingsForm.SystemThemeChanged();
     }
 
     void RebuildMenu()

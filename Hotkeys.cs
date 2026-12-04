@@ -445,11 +445,22 @@ partial class App
             string r = watcher.ConvertText(t, target, out layout);
             return r == null ? null : Tuple.Create(r, (Action)(() => W.SwitchLayout(target, layout.Hkl)));
         };
+        // The spell checker loads on first use and may take a second or more: it works on another thread, and the menu
+        // waits for it a little, then opens without the typo fix rather than stand still
+        Func<string, string> fixTypos = t =>
+        {
+            string fixedText = null;
+            var done = new ManualResetEvent(false);
+            ThreadPool.QueueUserWorkItem(_ => { try { fixedText = watcher.FixTyposIn(t); } catch { } done.Set(); });
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!done.WaitOne(0) && clock.ElapsedMilliseconds < 800) Pump(15);
+            return done.WaitOne(0) ? fixedText : null;
+        };
         // The menu takes the keyboard only while KeyFish is the active app: an invisible window of its own is
         // brought forward first, and the window the text is in gets the focus back afterwards
         using (var host = new Form { FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
                                      Location = new Point(-32000, -32000), Size = new Size(1, 1) })
-        using (var menu = TextMenuFor(text, switchLayout, TranslitLanguage(), watcher.FixTyposIn, (r, a) => { result = r; after = a; }))
+        using (var menu = TextMenuFor(text, switchLayout, TranslitLanguage(), fixTypos, (r, a) => { result = r; after = a; }))
         {
             host.Show();
             SetForegroundWindow(host.Handle);
@@ -658,8 +669,15 @@ partial class App
         FlushRestore();   // the previous hotkey's restore first, or its text would be saved as the user's
         savedSeq = Native.GetClipboardSequenceNumber();
         pendingSave = true;
-        try { return pendingSaved = Clip.Save(64L * 1024 * 1024); }
-        catch { return pendingSaved = null; }
+        pendingSaved = null;
+        // Another app holding the clipboard open is waited for a little longer: the hotkey's Ctrl+C would replace
+        // what isn't saved, and the user's clipboard would be lost
+        for (int i = 0; i < 5 && pendingSaved == null; i++)
+        {
+            try { pendingSaved = Clip.Save(64L * 1024 * 1024); } catch { }
+            if (pendingSaved == null) Pump(30);
+        }
+        return pendingSaved;
     }
 
     // The clipboard's number when it was saved: unchanged at the end, KeyFish didn't touch it (nothing was copied), and
@@ -696,6 +714,17 @@ partial class App
         restoreTimer.Start();
     }
 
+    // A hotkey still at work when KeyFish closes: what it saved is put back at once, its finally would come too late
+    static void RestoreNow()
+    {
+        if (!pendingSave) return;
+        var saved = pendingSaved;
+        pendingSave = false;
+        pendingSaved = null;
+        if (Native.GetClipboardSequenceNumber() != savedSeq) PutBack(saved);
+        else if (saved != null) saved.Wipe();
+    }
+
     // Puts the user's clipboard back now, if it is still waiting to be (before the next hotkey and at exit)
     static void FlushRestore()
     {
@@ -708,18 +737,24 @@ partial class App
         if (Native.GetClipboardSequenceNumber() == seq) PutBack(saved);
     }
 
+    // A password a password manager put there (it marks it so) isn't put back: the manager clears it after a while, and
+    // a copy KeyFish put back would stay. The clipboard is emptied instead, and the user copies the password again
     static void PutBack(Clip.Saved saved)
     {
-        for (int i = 0; i < 5; i++)
+        try
         {
-            try
+            for (int i = 0; i < 5; i++)
             {
-                if (saved == null || saved.Formats.Count == 0) { Clip.Clear(); return; }
-                if (Clip.Put(saved)) return;   // already in the history from the user's own copy
+                try
+                {
+                    if (saved == null || saved.Formats.Count == 0 || saved.Sensitive) { if (Clip.Clear()) return; }
+                    else if (Clip.Put(saved)) return;   // already in the history from the user's own copy
+                }
+                catch { }
+                Pump(30);
             }
-            catch { }
-            Pump(30);
         }
+        finally { if (saved != null) saved.Wipe(); }
     }
 }
 
@@ -742,6 +777,28 @@ static class Clip
     public sealed class Saved
     {
         public readonly List<KeyValuePair<uint, byte[]>> Formats = new List<KeyValuePair<uint, byte[]>>();
+        // Marked by the app that put it there as not for clipboard monitors: a password manager's password
+        public bool Sensitive;
+
+        // The bytes overwritten once given back, so a password doesn't linger in KeyFish's memory
+        public void Wipe() { foreach (var kv in Formats) Array.Clear(kv.Value, 0, kv.Value.Length); }
+    }
+
+    // How password managers mark what they copy (KeePass, KeePassXC, Bitwarden and others), and KeyFish's own mark on
+    // what it puts on the clipboard, which carries the first one too but is no password
+    const string MonitorExclusion = "ExcludeClipboardContentFromMonitorProcessing", ViewerIgnore = "Clipboard Viewer Ignore", OwnMark = "KeyFish.Clipboard";
+
+    // A password manager's mark, and not KeyFish's own: from the names of the formats on the clipboard
+    public static bool IsSensitive(IEnumerable<string> formatNames)
+    {
+        bool marked = false, own = false;
+        foreach (string n in formatNames)
+        {
+            if (n == null) continue;
+            if (string.Equals(n, MonitorExclusion, StringComparison.OrdinalIgnoreCase) || string.Equals(n, ViewerIgnore, StringComparison.OrdinalIgnoreCase)) marked = true;
+            else if (string.Equals(n, OwnMark, StringComparison.OrdinalIgnoreCase)) own = true;
+        }
+        return marked && !own;
     }
 
     // The window that owns what KeyFish puts on the clipboard: a message-only one, made once on the window thread
@@ -823,9 +880,12 @@ static class Clip
         try
         {
             long kept = 0;
+            var names = new List<string>();
             for (uint f = EnumClipboardFormats(0); f != 0; f = EnumClipboardFormats(f))
             {
-                if (Array.IndexOf(KeptStandard, f) < 0 && !(f >= 0xC000 && KeptNamed.Contains(Name(f) ?? ""))) continue;
+                string name = Name(f);
+                if (name != null) names.Add(name);
+                if (Array.IndexOf(KeptStandard, f) < 0 && !(f >= 0xC000 && KeptNamed.Contains(name ?? ""))) continue;
                 IntPtr h = GetClipboardData(f);
                 if (h == IntPtr.Zero) continue;
                 long size = (long)GlobalSize(h);
@@ -835,6 +895,7 @@ static class Clip
                 kept += b.Length;
                 saved.Formats.Add(new KeyValuePair<uint, byte[]>(f, b));
             }
+            saved.Sensitive = IsSensitive(names);
         }
         finally { CloseClipboard(); }
         return saved;
@@ -854,6 +915,7 @@ static class Clip
             Set(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), no);
             Set(RegisterClipboardFormat("CanIncludeInClipboardHistory"), no);
             Set(RegisterClipboardFormat("CanUploadToCloudClipboard"), no);
+            Set(RegisterClipboardFormat(OwnMark), no);
             return true;
         }
         finally { CloseClipboard(); }
@@ -866,10 +928,11 @@ static class Clip
         return Put(data);
     }
 
-    public static void Clear()
+    // false: another app held the clipboard, try again
+    public static bool Clear()
     {
-        if (!Open()) return;
-        try { EmptyClipboard(); }
+        if (!Open()) return false;
+        try { return EmptyClipboard(); }
         finally { CloseClipboard(); }
     }
 

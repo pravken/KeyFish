@@ -155,7 +155,7 @@ public class LayoutTable
             case '`': return '̀';
             case '^': case 'ˆ': return '̂';
             case '~': case '˜': return '̃';
-            case '¨': return '̈';                             // diaeresis
+            case '¨': case '"': return '̈';                  // diaeresis (US-International types it with Shift+')
             case '΅': return '̈́';                             // Greek dialytika with tonos
             case 'ˇ': return '̌';                             // caron: č, ě
             case '˘': return '̆';                             // breve
@@ -296,9 +296,11 @@ public class LayoutTable
 
     public static IntPtr[] InstalledHkls()
     {
+        // A layout added between the two calls doesn't fit: room for a few more, and only what was filled in
         int n = GetKeyboardLayoutList(0, null);
-        var hkls = new IntPtr[n];
-        GetKeyboardLayoutList(n, hkls);
+        var hkls = new IntPtr[Math.Max(n, 0) + 8];
+        int got = GetKeyboardLayoutList(hkls.Length, hkls);
+        Array.Resize(ref hkls, Math.Max(got, 0));
         return hkls;
     }
 

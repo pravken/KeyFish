@@ -243,6 +243,28 @@ class SettingsForm : Form
         else Invalidate(true);
     }
 
+    // Windows switched its theme or accent color while the window is open: it is built again in the new colors. A
+    // message or dialog over it is answered first, its controls aren't taken away from under it
+    public void SystemThemeChanged()
+    {
+        if (IsDisposed || building) return;
+        if (OwnedForms.Any(f => f.Visible) || Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal))
+        {
+            if (!themeWaiting) { themeWaiting = true; Activated += RebuildForTheme; }
+            return;
+        }
+        ScheduleRebuild();
+    }
+
+    bool themeWaiting;
+
+    void RebuildForTheme(object sender, EventArgs e)
+    {
+        Activated -= RebuildForTheme;
+        themeWaiting = false;
+        SystemThemeChanged();
+    }
+
     // Once the click that changed it is over; arrow keys going through a list wait until they stop, so each key
     // doesn't rebuild the window
     void ScheduleRebuild()
@@ -563,13 +585,13 @@ class SettingsForm : Form
         if (SkinNumber == Skin.Custom.Number)
         {
             string colorsText = L.T("Цвета своей темы:", "Custom theme colors:");
-            var colorsLabel = Theme.Wrapped(colorsText, TextRenderer.MeasureText(colorsText, Theme.Body).Width + 8);
+            var colorsLabel = Theme.Wrapped(colorsText, (int)(TextRenderer.MeasureText(colorsText, Theme.Body).Width / Theme.Scale) + 8);
             colorsLabel.Location = new Point(pad, top + (34 - colorsLabel.Height) / 2);
             card.Controls.Add(colorsLabel);
             int sx = pad + colorsLabel.Width + 12;
             Action<string, Color, Color> swatch = (name, value, fallback) =>
             {
-                var label = Theme.Wrapped(name, TextRenderer.MeasureText(name, Theme.Small).Width + 8, Theme.Small, Theme.SubText);
+                var label = Theme.Wrapped(name, (int)(TextRenderer.MeasureText(name, Theme.Small).Width / Theme.Scale) + 8, Theme.Small, Theme.SubText);
                 var sw = new ColorSwatch { Letters = "", Color = value, Location = new Point(sx, top), AccessibleName = L.F("{0}: цвет своей темы", "{0}: custom theme color", name) };
                 label.Location = new Point(sx + sw.Width + 6, top + (34 - label.Height) / 2);
                 sw.Click += (s, e) => ColorPicker.Show(sw, sw.Color, c =>
@@ -689,7 +711,7 @@ class SettingsForm : Form
                 Changed();
             });
             // The name beside its icon, centered on it
-            var label = Theme.Wrapped(name, TextRenderer.MeasureText(name, Theme.Small).Width + 8, Theme.Small, Theme.SubText);
+            var label = Theme.Wrapped(name, (int)(TextRenderer.MeasureText(name, Theme.Small).Width / Theme.Scale) + 8, Theme.Small, Theme.SubText);
             label.Height = swatch.Height;
             label.TextAlign = ContentAlignment.MiddleLeft;
             holder.Controls.Add(swatch);
@@ -1161,6 +1183,7 @@ class SettingsForm : Form
                     if (item.Checked) ids.Remove(id); else ids.Add(id);
                     NoAutoLayouts = FormatLayoutIds(ids);
                     label();
+                    Changed();   // applied at once, like any other setting (the menu's items aren't watched by Watch)
                 };
                 menu.Items.Add(item);
             }
@@ -1294,12 +1317,14 @@ class SettingsForm : Form
         hotkeyBoxes = new HotkeyBox[Hotkeys.Length];
         for (int i = 0; i < Hotkeys.Length; i++)
         {
-            var box = new HotkeyBox { Value = Hotkeys[i] };
+            // Named for Narrator: the field by its hotkey, each Reset by what it resets (ten "Reset" buttons told nothing)
+            var box = new HotkeyBox { Value = Hotkeys[i], AccessibleName = App.HotkeyTitles[i] };
             int index = i;
             // As wide as its text needs: "Zurücksetzen" didn't fit the 82 pixels of "Сброс"
             string resetText = L.T("Сброс", "Reset");
             int resetWidth = Math.Max(82, (int)(TextRenderer.MeasureText(resetText, Theme.Body).Width / Theme.Scale) + 24);
-            var reset = new RoundButton { Text = resetText, Location = new Point(178, 0), Size = new Size(resetWidth, 32) };
+            var reset = new RoundButton { Text = resetText, Location = new Point(178, 0), Size = new Size(resetWidth, 32),
+                                          AccessibleName = resetText + ": " + App.HotkeyTitles[i] };
             reset.Click += (s, e) => hotkeyBoxes[index].Value = App.HotkeyDefaults[index];
             var holder = new Panel { Size = new Size(178 + resetWidth, 32), BackColor = Color.Transparent };
             holder.Controls.Add(Theme.Framed(box, 0, 0, 170, 32));   // as tall as Reset next to it
@@ -2013,7 +2038,11 @@ class HotkeyBox : TextBox
     protected override void OnMouseUp(MouseEventArgs e) { if (!recording) Record(true); else Show(Text); base.OnMouseUp(e); }
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); BeginInvoke(new Action(() => Show(Text))); }
 
-    protected override bool IsInputKey(Keys keyData) { return true; }
+    // Every key is the field's, but Tab and Shift+Tab: they move on, so the window can be used without a mouse
+    // (Tab is no hotkey anyway without Ctrl or Alt; Ctrl+Tab can still be set)
+    protected override bool IsInputKey(Keys keyData) { return !IsTabMove(keyData); }
+
+    public static bool IsTabMove(Keys keyData) { return (keyData & Keys.KeyCode) == Keys.Tab && (keyData & (Keys.Control | Keys.Alt)) == 0; }
 
     static string Modifiers(Keys m)
     {
