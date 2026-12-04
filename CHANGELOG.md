@@ -1,3 +1,18 @@
+2.6.4 2026-12-04
+Fixed:
+• Units such as kB or nM and runs of punctuation (....) were changed
+• A layout switch while typing could reach another field if the focus moved in the middle of a word
+• Right Ctrl and right Alt could be sent as the left ones
+• A password from a password manager could be put back into the clipboard after a hotkey
+• The first start of the Microsoft Store version copied all .txt files from the old KeyFish folder
+• Serbian Cyrillic was transliterated by Russian rules
+• Names for code were spoiled on Turkish Windows
+Improved:
+• Buttons and labels fit at interface sizes above 100%
+• Settings follow a change of the Windows theme at once
+• The text actions menu no longer waits for the spell checker to load
+• Hotkey fields and reset buttons have names for screen readers
+
 2.6.3 2026-11-23
 Fixed:
 • Ctrl, Alt or Win held during a fix could spoil it

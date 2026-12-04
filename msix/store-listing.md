@@ -82,8 +82,9 @@ keyboard layout; wrong layout; layout switcher; auto switch layout; transliterat
 
 **What's new in this version**
 
-• Faster and more reliable fixes
-• Ctrl, Alt or Win held during a fix no longer spoil it
+• Fewer false fixes: units (kB) and runs of punctuation stay as typed
+• A password from a password manager is never put back into the clipboard
+• The interface fits at large sizes and follows the Windows theme
 • Bug fixes
 
 **Short description**
@@ -137,8 +138,9 @@ KeyFish бесплатна, исходный код открыт.
 
 **Что нового в этой версии**
 
-• Исправления быстрее и надёжнее
-• Ctrl, Alt или Win, зажатые во время исправления, больше его не портят
+• Меньше ложных исправлений: единицы (kB) и ряды знаков препинания остаются как есть
+• Пароль из менеджера паролей не возвращается в буфер обмена
+• Интерфейс помещается при крупном размере и следует теме Windows
 • Исправления ошибок
 
 **Краткое описание**
@@ -192,8 +194,9 @@ KeyFish безкоштовна, вихідний код відкритий.
 
 **What's new in this version**
 
-• Виправлення швидші й надійніші
-• Ctrl, Alt або Win, затиснуті під час виправлення, більше його не псують
+• Менше хибних виправлень: одиниці (kB) і ряди розділових знаків залишаються як є
+• Пароль із менеджера паролів не повертається в буфер обміну
+• Інтерфейс вміщується за великого розміру й стежить за темою Windows
 • Виправлення помилок
 
 **Short description**
@@ -247,8 +250,9 @@ KeyFish бясплатная, зыходны код адкрыты.
 
 **What's new in this version**
 
-• Выпраўленні хутчэйшыя і надзейнейшыя
-• Ctrl, Alt або Win, заціснутыя падчас выпраўлення, больш яго не псуюць
+• Менш памылковых выпраўленняў: адзінкі (kB) і шэрагі знакаў прыпынку застаюцца як ёсць
+• Пароль з менеджара пароляў не вяртаецца ў буфер абмену
+• Інтэрфейс змяшчаецца пры буйным памеры і сочыць за тэмай Windows
 • Выпраўленні памылак
 
 **Short description**
@@ -302,8 +306,9 @@ Tastaturlayout; falsches Layout; Layout wechseln; automatischer Layoutwechsel; T
 
 **What's new in this version**
 
-• Schnellere und zuverlässigere Korrekturen
-• Während einer Korrektur gehaltenes Strg, Alt oder Win verdirbt sie nicht mehr
+• Weniger falsche Korrekturen: Einheiten (kB) und Folgen von Satzzeichen bleiben, wie getippt
+• Ein Passwort aus einem Passwort-Manager wird nie in die Zwischenablage zurückgelegt
+• Die Oberfläche passt bei großen Größen und folgt dem Windows-Design
 • Fehlerbehebungen
 
 **Short description**
@@ -357,8 +362,9 @@ układ klawiatury; zły układ klawiatury; przełącznik układu; automatyczna z
 
 **What's new in this version**
 
-• Szybsze i pewniejsze poprawki
-• Ctrl, Alt lub Win przytrzymane podczas poprawki już jej nie psują
+• Mniej błędnych poprawek: jednostki (kB) i ciągi znaków interpunkcyjnych zostają bez zmian
+• Hasło z menedżera haseł nigdy nie wraca do schowka
+• Interfejs mieści się przy dużych rozmiarach i podąża za motywem Windows
 • Poprawki błędów
 
 **Short description**
@@ -412,8 +418,9 @@ KeyFish је бесплатан и отвореног кода.
 
 **What's new in this version**
 
-• Бржа и поузданија исправљања
-• Ctrl, Alt или Win притиснути током исправљања више га не кваре
+• Мање погрешних исправки: јединице (kB) и низови знакова интерпункције остају како су откуцани
+• Лозинка из менаџера лозинки се никад не враћа у клипборд
+• Интерфејс стаје при великим величинама и прати тему Windows-а
 • Исправке грешака
 
 **Short description**
@@ -467,8 +474,9 @@ disposition clavier; mauvaise disposition; changer de disposition; changement au
 
 **What's new in this version**
 
-• Corrections plus rapides et plus fiables
-• Ctrl, Alt ou Win maintenu pendant une correction ne la gâche plus
+• Moins de corrections erronées : les unités (kB) et les suites de ponctuation restent telles quelles
+• Un mot de passe venant d’un gestionnaire de mots de passe n’est jamais remis dans le presse-papiers
+• L’interface s’adapte aux grandes tailles et suit le thème de Windows
 • Corrections de bugs
 
 **Short description**
@@ -522,8 +530,9 @@ distribución de teclado; distribución incorrecta; cambiar distribución; cambi
 
 **What's new in this version**
 
-• Correcciones más rápidas y fiables
-• Ctrl, Alt o Win pulsado durante una corrección ya no la estropea
+• Menos correcciones erróneas: las unidades (kB) y las series de signos de puntuación quedan como se escribieron
+• Una contraseña de un gestor de contraseñas nunca se devuelve al portapapeles
+• La interfaz cabe en tamaños grandes y sigue el tema de Windows
 • Corrección de errores
 
 **Short description**
