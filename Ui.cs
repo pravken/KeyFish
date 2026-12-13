@@ -23,6 +23,7 @@ static class Theme
     // The skin also changes the fish (the logo, the tray fish, the aquarium) and the correction sound; either can be
     // switched off in Settings, and those keep the classic ones
     public static bool SkinLogo = true, SkinSound = true;
+    public static bool Snow = true;   // the snow over the windows in a look that has it; it can be switched off too
     public static Skin LogoSkin { get { return SkinLogo ? Skin : Skin.Classic; } }
     public static Skin SoundSkin { get { return SkinSound ? Skin : Skin.Classic; } }
     public static Color Accent = ReadAccent();
@@ -1976,7 +1977,7 @@ class SkinGallery : Control
             Theme.SmoothText(g, skin.Name, i == selected ? Theme.Strong : Theme.Body, name, Theme.Text, false, false);
             // A holiday's look: its days, or that it is on now
             if (skin.Season != null)
-                Theme.SmoothText(g, skin.Season(DateTime.Today) ? L.T("Активна", "Active") : skin.SeasonShort, Theme.Small,
+                Theme.SmoothText(g, skin.Season(DateTime.Today) && Theme.Skin == skin ? L.T("Активна", "Active") : skin.SeasonShort, Theme.Small,
                                  new RectangleF(name.X, name.Bottom, name.Width, 18 * k), Theme.SubText, false, false);
             // The chosen one is outlined in the accent color, the one under the mouse more faintly
             Color edge = i == selected ? Theme.AccentFill : i == hover ? Theme.InputBorder : Color.Empty;
@@ -2042,10 +2043,15 @@ class SkinGallery : Control
                 for (int n = 0; n < 2; n++)
                     using (var b = new SolidBrush(colors[n])) g.FillEllipse(b, bar.Right - (16 + n * 13) * u, bar.Y + 2.5f * u, 9 * u, 9 * u);
                 FishLogo.Draw(g, new RectangleF(bar.Right - 43 * u, bar.Y + 1.5f * u, 11 * u, 11 * u), true, 0, 1, -1);
+                if (skin.Snow)
+                    foreach (var f in ThumbFlakes)
+                        Snowfall.Star(g, r.X + f.X * r.Width, r.Y + f.Y * r.Height, 2.4f * u, f.X * 90, dark ? Color.FromArgb(170, Color.White) : Color.FromArgb(190, 96, 150, 214));
                 g.Restore(saved);
             }
         });
     }
+
+    static readonly PointF[] ThumbFlakes = { new PointF(0.3f, 0.1f), new PointF(0.12f, 0.72f), new PointF(0.46f, 0.43f), new PointF(0.58f, 0.2f), new PointF(0.72f, 0.74f), new PointF(0.9f, 0.4f), new PointF(0.33f, 0.62f) };
 
     static void Box(Graphics g, RectangleF r, float radius, Color fill, Color border, float width)
     {

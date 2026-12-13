@@ -134,6 +134,8 @@ Takes effect after saving.	Zadziała po zapisaniu.
 Light	Jasny
 Dark	Ciemny
 {0} is running as administrator. Windows does not allow KeyFish to read or change text in it. To work in it, run KeyFish as administrator.	{0} działa jako administrator. Windows nie pozwala KeyFish odczytywać ani zmieniać w niej tekstu. Aby działać w niej, uruchom KeyFish jako administrator.
+The hotkey was not applied: the app did not respond to the password field check. Please try again.	Skrót nie został wykonany: program nie odpowiedział na sprawdzenie pola hasła. Spróbuj ponownie.
+The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again.	Skrót nie został wykonany: przytrzymywany jest klawisz Shift, Ctrl, Alt lub Win. Puść klawisze i spróbuj ponownie.
 This app	Ten program
 Unavailable in an app running as administrator	Niedostępne w aplikacji uruchomionej jako administrator
 The previous KeyFish session ended with an error. Sending a report to the developer is recommended. The report contains only Windows' description of the error and no typed text; it can be reviewed on GitHub before sending.	Poprzednia sesja KeyFish zakończyła się błędem. Zalecane jest wysłanie raportu do twórcy. Raport zawiera tylko opis błędu z Windows i nie zawiera wpisanego tekstu; przed wysłaniem można go przejrzeć na GitHubie.
@@ -232,6 +234,11 @@ Windows 11	Windows 11
 Halloween	Halloween
 October 24 to November 2	24 października — 2 listopada
 Oct 24 – Nov 2	24.10 — 2.11
+New Year	Nowy Rok
+December 15 to January 14	15 grudnia — 14 stycznia
+Dec 15 – Jan 14	15.12 — 14.01
+Snowfall	Opady śniegu
+Snowflakes in KeyFish windows with the New Year theme.	Płatki śniegu w oknach KeyFish przy motywie noworocznym.
 Installed	Zainstalowana
 The following hotkeys are in use by another app: {0}.	Następujące skróty są używane przez inną aplikację: {0}.
 The following hotkeys are not allowed and have been turned off: {0}.	Następujące skróty są niedozwolone i zostały wyłączone: {0}.

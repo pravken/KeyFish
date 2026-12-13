@@ -208,7 +208,9 @@ class KeyboardWatcher
         public int Batch;
         public int Gen;                      // stuckGen when queued: a job the 3-second rule gave up on is never typed
         public bool Started;                 // under sync: its keys are being sent, too late to give its terminator back
+        public int EndShift;                 // how the swallowed Enter or Tab was pressed: 1 — without Shift, 2 — with it; 0 — not known
         public bool OwnsTerminator;          // the key that ended the word was swallowed for this fix (not typed yet)
+        public long QueuedAt;                // Stopwatch timestamp when queued: how long the user waited for it (diagnostics)
     }
 
     public volatile bool Enabled = true;
@@ -414,10 +416,14 @@ class KeyboardWatcher
     // Under sync. The fix just made (last) goes with its job, to be taken off the tray's list if it isn't typed
     // fix: the job types the fix just made (last), and is to take it off the tray's list if it isn't typed after all.
     // Other jobs (a switch while typing, a typo check, a resent Ctrl combination) leave the earlier fix alone
+    int endShift;   // how the key that ended the word was pressed (Job.EndShift); under sync
+
     void Queue(Job job, bool fix = false)
     {
         job.Epoch = focusEpoch;
         job.Gen = stuckGen;
+        job.QueuedAt = Stopwatch.GetTimestamp();
+        job.EndShift = fix && (job.TerminatorVk == 0x0D || job.TerminatorVk == 0x09) ? endShift : 0;   // a space or a switch within a word: never
         job.OwnsTerminator = fix;   // a fix of the word just ended holds its space or Enter; an undo or a typo comes after it
         if (fix && last != null) job.Recent = last.Recent;
         if (fix && guard != null) job.FocusSeq = guard.FocusChanges;
@@ -496,7 +502,15 @@ class KeyboardWatcher
         if (!W.GetLastInputInfo(ref info)) return;
         int seen = (int)info.dwTime;
         if (diagnose) perf.Tick(this);
-        bool missing = keyboardHook == IntPtr.Zero || mouseHook == IntPtr.Zero;
+        // The password check replaced if it has grown (see PasswordGuardClient.RecycleIfGrown); off this thread, which
+        // must stay free for the hooks
+        var g = guard;
+        if (g != null)
+        {
+            int idle = Environment.TickCount - seen;
+            ThreadPool.QueueUserWorkItem(_ => { string line = g.RecycleIfGrown(idle); if (line != null && diagnose) WriteDiagnostics(line); });
+        }
+        bool missing =keyboardHook == IntPtr.Zero || mouseHook == IntPtr.Zero;
         bool lost = missing || probeFailed || seen - lastHookEvent > 1000;
         if (!lost || Environment.TickCount - lastReinstall < 10000) return;
         // Input that never reached the hooks may be touch or a pen, which they don't see. Before starting over (which
@@ -702,9 +716,15 @@ class KeyboardWatcher
         return new HeldKey { Vk = vk, Scan = (int)W.MapVirtualKeyEx((uint)vk, 0, IntPtr.Zero), Ctrl = ctrl };
     }
 
+    // The modifiers as the user holds them, as the hook saw them: a key is held back while a fix types, and the fix lets
+    // go of the user's Shift for its own keys, so Windows' state then says up ("ОМС" was replayed as "омс")
     HeldKey Held(int vk, int scan, bool extended)
     {
-        return new HeldKey { Vk = vk, Scan = scan, Extended = extended, Shift = Down(0x10), Ctrl = Down(0x11), Alt = Down(0x12), Win = Down(0x5B) || Down(0x5C) };
+        // AltGr (right Alt in many layouts) is Ctrl+Alt to Windows, and its Ctrl is a fake key the hook leaves out: it
+        // counts here, or a Polish ą replayed after AltGr was let go of would go as Alt+A
+        bool altGr = W.HookHolds(0x20) && Down(0x11);
+        return new HeldKey { Vk = vk, Scan = scan, Extended = extended, Shift = W.HookHolds(W.ShiftKeys),
+                             Ctrl = W.HookHolds(W.CtrlKeys) || altGr, Alt = W.HookHolds(W.AltKeys), Win = W.HookHolds(W.WinKeys) };
     }
 
     bool OnKeyCore(int vk, int scan, bool extended, bool replayed)
@@ -808,6 +828,9 @@ class KeyboardWatcher
             // Input injected without a scan code (some tools, our tests): work it out from the virtual key
             if (scan == 0) scan = (int)W.MapVirtualKeyEx((uint)vk, 0, hkl);
             bool shift = Down(0x10), caps = (W.GetKeyState(0x14) & 1) != 0;
+            // Diagnostics: Windows' Shift and the one the hook saw pressed disagree (a capital typed as a small letter once)
+            if (diagnose && shift != W.HookShift && vk >= 0x41 && vk <= 0x5A)
+                Diagnose(hwnd, "Shift: " + (shift ? "down" : "up") + " for Windows, " + (W.HookShift ? "down" : "up") + " for the hook" + (pending ? ", fix pending" : ""));
 
             // AltGr (right Alt, which Windows reports as Ctrl+Alt) types letters in many layouts: Polish ą, ł, ę…
             bool altGr = Down(0xA5) || (ctrl && Down(0x12));
@@ -904,6 +927,7 @@ class KeyboardWatcher
                 // No word before it: a second space, a new line, another field (Tab). The recent words are no longer
                 // one space apart, so fixing them along with the next word would erase the wrong characters
                 if (word.Count == 0) history.Clear();
+                endShift = vk == 0x20 ? 0 : shift ? 2 : 1;
                 bool swallow = OnWordEnd(vk, hwnd);
                 ClearWord();
                 erasedKeys = null;
@@ -1907,6 +1931,7 @@ class KeyboardWatcher
                     {
                         if (job.Placeholders) FillPlaceholders(job);
                         Execute(job);
+                        if (diagnose) Latency.Fix(job.QueuedAt);
                     }
                 }
                 catch (Exception ex) { Failed("a correction", ex); }
@@ -2000,7 +2025,7 @@ class KeyboardWatcher
         Explain(job.Hwnd, "not-checked");
         // A fix whose space or Enter is on screen already (an accepted hint, a typo fix): nothing to type back
         if (!job.OwnsTerminator) return;
-        Execute(new Job { Text = "", TerminatorVk = job.TerminatorVk, Hwnd = job.Hwnd, Gen = job.Gen });
+        Execute(new Job { Text = "", TerminatorVk = job.TerminatorVk, EndShift = job.EndShift, Hwnd = job.Hwnd, Gen = job.Gen });
     }
 
     // A fix that isn't typed after all: it isn't listed among the fixes, and Pause has nothing to take back
@@ -2058,16 +2083,22 @@ class KeyboardWatcher
             else if (c == '\t') W.AddKey(inputs, 0x09);
             else if (c != '\r') W.AddUnicode(inputs, c);
         }
+        // Enter or Tab typed as it was pressed: Shift+Enter whose Shift is let go of by now is Shift+Enter still
+        bool addShift = job.EndShift == 2 && !W.HoldsShift;
+        if (addShift) W.AddKeyDown(inputs, 0xA0);
         if (job.TerminatorVk != 0) W.AddKey(inputs, job.TerminatorVk);
+        if (addShift) W.AddKeyUp(inputs, 0xA0);
         for (int i = 0; i < job.CaretBack + (job.CaretBack > 0 && job.TerminatorVk != 0 ? 1 : 0); i++) W.AddKey(inputs, 0x25, true);   // Left
         bool paced = W.NeedsPacing(job.Hwnd);
         if (inputs.Count > 0)
         {
             // Modifiers the user holds right now (pressed after the word ended, for the next shortcut) are let go of
             // while the fix types and pressed back after it: with Ctrl, Backspace erases whole words; with Alt it is
-            // Undo. Ctrl that an undo by Ctrl+Z lifted stays up, and Shift matters only to the arrows after {cursor}
+            // Undo. Ctrl that an undo by Ctrl+Z lifted stays up, and Shift matters to the arrows after
+            // {cursor} and to an Enter or Tab pressed without it: held for the next capital letter, it would make them
+            // Shift+Enter (a chat message not sent) and Shift+Tab
             int mods = W.AltKeys | W.WinKeys | (job.ReleaseCtrl ? 0 : W.CtrlKeys) |
-                       (job.CaretBack > 0 && job.Text.IndexOf('\n') < 0 ? W.ShiftKeys : 0);
+                       ((job.CaretBack > 0 || job.EndShift == 1) && job.Text.IndexOf('\n') < 0 ? W.ShiftKeys : 0);
             // A long text typed slowly isn't a stuck correction: the 3-second rule counts from when it will be through
             if (paced) lock (sync) pendingSince = Environment.TickCount + inputs.Count * 6;
             if (!W.SendFix(inputs, mods, paced))
@@ -2200,7 +2231,7 @@ class KeyboardWatcher
     static readonly uint ownPid = (uint)Process.GetCurrentProcess().Id;
 
     // Nothing is corrected in KeyFish's own settings window
-    static bool IsOwnWindow(IntPtr hwnd)
+    internal static bool IsOwnWindow(IntPtr hwnd)
     {
         uint pid;
         W.GetWindowThreadProcessId(hwnd, out pid);
@@ -2265,6 +2296,14 @@ class KeyboardWatcher
     {
         if (diagnose) WriteDiagnostics(W.ProcessName(hwnd) + "  " + what);
     }
+
+    // The same, about KeyFish itself
+    public void Note(string what)
+    {
+        if (diagnose) WriteDiagnostics("KeyFish  " + what);
+    }
+
+    public bool Diagnosing { get { return diagnose; } }
 
     // An error swallowed so typing goes on: its type and where, never its message (it may quote text)
     void Failed(string where, Exception ex)
@@ -2338,6 +2377,7 @@ class KeyboardWatcher
                 line.AppendFormat(CultureInfo.InvariantCulture, " managed {0:0.0} MB, private {1:0.0} MB, processor {2:0.0} s",
                                   GC.GetTotalMemory(false) / 1048576.0, p.PrivateMemorySize64 / 1048576.0, p.TotalProcessorTime.TotalSeconds);
                 if (w.guard != null) line.Append("; password check: " + w.guard.Usage());
+                line.Append(Latency.Take());
                 w.WriteDiagnostics(line.ToString());
             });
             Array.Clear(counts, 0, counts.Length);
@@ -2350,11 +2390,11 @@ class KeyboardWatcher
     bool IsExcluded(IntPtr hwnd) { return excluded.Mode(hwnd) != AppMode.Full; }
 
     // Hotkeys on text work through Ctrl+C and Ctrl+V. Not in an excluded app (in a terminal Ctrl+C stops the running
-    // command) and never in a password field: a fresh check of the focus is asked for and waited for, up to half a second
+    // command) and never in a password field: a fresh check of the focus is asked for and waited for, up to 1.2 seconds
     public bool HotkeyAllowed(IntPtr hwnd) { return HotkeyVerdict(hwnd) == HotkeyHere.Yes; }
 
     // Yes: a hotkey may act here. No: surely not (an app turned off, a password field): its keys go on to the app.
-    // Unknown: no answer in time, or KeyFish's own window: the keys are kept, as an app would get them half a second late
+    // Unknown: no answer in time, or KeyFish's own window: the keys are kept, as an app would get them a second late
     public enum HotkeyHere { Yes, No, Unknown }
 
     public HotkeyHere HotkeyVerdict(IntPtr hwnd)
@@ -2363,12 +2403,15 @@ class KeyboardWatcher
         if (excluded.Mode(hwnd) == AppMode.Off || IsPasswordField(hwnd)) return HotkeyHere.No;
         if (guard == null) return HotkeyHere.Unknown;
         int asked = GuardClock.Now;
-        guard.RequestCheck(true);   // the user waits for it
         using (W.Precise())
         {
             var clock = Stopwatch.StartNew();
-            while (clock.ElapsedMilliseconds < 500)
+            long last = -1000;
+            // Asked again until the answer is clear: for 0.7 s after the focus moves a browser or Teams gives none, and a
+            // remote session leaves the computer less time
+            while (clock.ElapsedMilliseconds < 1200)
             {
+                if (clock.ElapsedMilliseconds - last >= 100) { guard.RequestCheck(true); last = clock.ElapsedMilliseconds; }
                 bool password; int at;
                 guard.Read(out password, out at);
                 if (GuardClock.After(at, asked)) return password ? HotkeyHere.No : HotkeyHere.Yes;
@@ -2857,6 +2900,10 @@ static class W
         if (bit != 0) heldMods = down ? heldMods | bit : heldMods & ~bit;
     }
 
+    public static bool HoldsShift { get { return HeldNow(ShiftKeys) != 0; } }
+    public static bool HookShift { get { return (heldMods & ShiftKeys) != 0; } }
+    public static bool HookHolds(int mask) { return (heldMods & mask) != 0; }
+
     // Of these modifiers, the ones held and down right now: seen pressed by the hook, and down as Windows has it. A key
     // whose release the hook missed (behind the secure desktop) counts as up; one KeyFish let go of counts as up too
     static int HeldNow(int mask)
@@ -2982,44 +3029,83 @@ static class W
             foreach (var k in keys)
             {
                 var one = new List<INPUT>();
-                AddHeld(one, k);
+                int state = ModState(), changed;
+                AddHeld(one, k, ref state, out changed);
                 SendPaced(one);
+                // Put back only after the key has gone: each goes on its own here, and the user may have pressed or let
+                // go of a modifier meanwhile
+                var back = new List<INPUT>();
+                PutBack(back, ref state, changed);
+                if (back.Count > 0) Send(back);
             }
             return;
         }
         var list = new List<INPUT>();
-        foreach (var k in keys) AddHeld(list, k);
+        int now = ModState();   // as Windows will have it when each key of the batch goes (one SendInput: nothing comes between)
+        foreach (var k in keys)
+        {
+            int changed;
+            AddHeld(list, k, ref now, out changed);
+            PutBack(list, ref now, changed);
+        }
         Send(list);
     }
 
-    static void AddHeld(List<INPUT> list, HeldKey k)
+    // The modifiers down as Windows has them, one bit per key as in heldMods
+    static int ModState()
     {
-        var undo = new List<INPUT>();
-        Modifier(list, undo, k.Shift, 0xA0, 0xA1);
-        Modifier(list, undo, k.Ctrl, 0xA2, 0xA3);
-        Modifier(list, undo, k.Alt, 0xA4, 0xA5);
-        Modifier(list, undo, k.Win, 0x5B, 0x5C);
+        int state = 0;
+        for (int b = 0; b < 8; b++) if ((GetAsyncKeyState(ModVks[b]) & 0x8000) != 0) state |= 1 << b;
+        return state;
+    }
+
+    // A held key with the modifiers it was pressed with. state: the modifiers down as Windows will have them, kept up to
+    // date; changed: those pressed or let go of for this key
+    static void AddHeld(List<INPUT> list, HeldKey k, ref int state, out int changed)
+    {
+        int before = state;
+        Modifier(list, ref state, k.Shift, 0xA0, 0xA1);
+        Modifier(list, ref state, k.Ctrl, 0xA2, 0xA3);
+        Modifier(list, ref state, k.Alt, 0xA4, 0xA5);
+        Modifier(list, ref state, k.Win, 0x5B, 0x5C);
+        changed = before ^ state;
         uint ext = k.Extended ? 1u : 0;   // KEYEVENTF_EXTENDEDKEY
         var down = Key((ushort)k.Vk, (ushort)k.Scan, ext);
         var up = Key((ushort)k.Vk, (ushort)k.Scan, ext | 2);
         down.u.ki.dwExtraInfo = up.u.ki.dwExtraInfo = ReplayMarker;
         list.Add(down);
         list.Add(up);
-        undo.Reverse();
-        list.AddRange(undo);
     }
 
-    // Makes a modifier (its left and right keys) match what a held key needs; undo gets the inputs that restore it
+    // After a held key: the modifiers changed for it go back to what the user holds now, as the hook saw it, not to
+    // how they were before the key. In Notepad, where held keys go one by one, Shift let go of in between was pressed
+    // back and stayed down ("теСТИРОВАНИЕ"), and Shift pressed in between was let go of ("ОМС" came out "омс")
+    static void PutBack(List<INPUT> list, ref int state, int changed)
+    {
+        int user = heldMods;
+        for (int b = 0; b < 8; b++)
+        {
+            int bit = 1 << b;
+            if ((changed & bit) == 0) continue;
+            bool down = (state & bit) != 0, held = (user & bit) != 0;
+            if (down == held) continue;
+            list.Add(Key((ushort)ModVks[b], 0, ModFlags(b) | (held ? 0u : 2u)));
+            state ^= bit;
+        }
+    }
+
+    // Makes a modifier (its left and right keys) match what a held key needs, keeping state up to date
     // Right Ctrl and Alt and both Win keys go with KEYEVENTF_EXTENDEDKEY, as the keyboard sends them (see ModFlags).
     // Alt or Win let go of alone would open the menu or Start: the unassigned key 0xE8 goes first, as in Lift
-    static void Modifier(List<INPUT> list, List<INPUT> undo, bool want, int left, int right)
+    static void Modifier(List<INPUT> list, ref int state, bool want, int left, int right)
     {
-        bool l = (GetAsyncKeyState(left) & 0x8000) != 0, r = (GetAsyncKeyState(right) & 0x8000) != 0;
+        int lb = ModBit(left), rb = ModBit(right);
+        bool l = (state & lb) != 0, r = (state & rb) != 0;
         if (want == (l || r)) return;
-        if (want) { list.Add(Key((ushort)left, 0, ExtendedFlag(left))); undo.Add(Key((ushort)left, 0, ExtendedFlag(left) | 2)); return; }
+        if (want) { list.Add(Key((ushort)left, 0, ExtendedFlag(left))); state |= lb; return; }
         if (left == 0xA4 || left == 0x5B) AddKey(list, 0xE8);
-        if (l) { list.Add(Key((ushort)left, 0, ExtendedFlag(left) | 2)); undo.Add(Key((ushort)left, 0, ExtendedFlag(left))); }
-        if (r) { list.Add(Key((ushort)right, 0, ExtendedFlag(right) | 2)); undo.Add(Key((ushort)right, 0, ExtendedFlag(right))); }
+        if (l) { list.Add(Key((ushort)left, 0, ExtendedFlag(left) | 2)); state &= ~lb; }
+        if (r) { list.Add(Key((ushort)right, 0, ExtendedFlag(right) | 2)); state &= ~rb; }
     }
 
     public static uint ExtendedFlag(int vk) { return vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C ? 1u : 0u; }
@@ -3252,5 +3338,84 @@ static class ReplacementFile
             sb.Append(c);
         }
         return sb.ToString();
+    }
+}
+
+// Diagnostics: how long the user waits. A fix from the key that ended the word until it is typed (the password check
+// included), a hotkey from its press until it is done. Shown in the perf line as median, 95th percentile and the longest
+static class Latency
+{
+    static readonly object gate = new object();
+    static readonly List<int> fixes = new List<int>(), hotkeys = new List<int>();
+
+    public static void Fix(long queuedAt) { Add(fixes, queuedAt); }
+    public static void Hotkey(long startedAt) { Add(hotkeys, startedAt); }
+
+    static void Add(List<int> to, long from)
+    {
+        long ms = (Stopwatch.GetTimestamp() - from) * 1000 / Stopwatch.Frequency;
+        lock (gate) if (to.Count < 10000) to.Add((int)Math.Min(ms, int.MaxValue));
+    }
+
+    // The figures since the last call, as "; fixes typed in: ..." (empty when there were none)
+    public static string Take()
+    {
+        lock (gate)
+        {
+            string s = Line("fixes typed in", fixes) + Line("hotkeys done in", hotkeys);
+            fixes.Clear();
+            hotkeys.Clear();
+            return s;
+        }
+    }
+
+    static string Line(string what, List<int> ms)
+    {
+        if (ms.Count == 0) return "";
+        var sorted = ms.ToArray();
+        Array.Sort(sorted);
+        return string.Format(CultureInfo.InvariantCulture, "; {0}: {1} times, median {2} ms, 95% {3} ms, longest {4} ms", what, sorted.Length,
+                             sorted[sorted.Length / 2], sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(sorted.Length * 0.95) - 1)], sorted[sorted.Length - 1]);
+    }
+}
+
+// Diagnostics: the thread of the windows and the hotkeys is asked to answer four times a second. When it doesn't for
+// half a second (a wait that doesn't let messages through, a slow app holding the clipboard), the log says for how
+// long and what it was busy with: the hotkeys and the tray then don't respond, and nothing else shows it
+static class UiWatch
+{
+    public static volatile string Doing;   // what the thread is at, for the log; null when nothing in particular
+    static volatile bool waiting;
+
+    public static void Start(KeyboardWatcher watcher)
+    {
+        var target = new Control();
+        target.CreateControl();   // its window belongs to this thread
+        var clock = Stopwatch.StartNew();
+        var thread = new Thread(() =>
+        {
+            long sentAt = 0, worst = 0;
+            string doing = null;
+            while (true)
+            {
+                Thread.Sleep(250);
+                if (!watcher.Diagnosing) { worst = 0; continue; }
+                if (!waiting)
+                {
+                    if (worst > 0) watcher.Note("the windows' thread answers again after " + worst + " ms" + (doing != null ? " (" + doing + ")" : ""));
+                    worst = 0;
+                    waiting = true;
+                    sentAt = clock.ElapsedMilliseconds;
+                    try { target.BeginInvoke((Action)(() => waiting = false)); }
+                    catch { return; }   // KeyFish is closing
+                    continue;
+                }
+                long busy = clock.ElapsedMilliseconds - sentAt;
+                if (busy < 500) continue;
+                if (worst == 0) { doing = Doing; watcher.Note("the windows' thread hasn't answered for 500 ms" + (doing != null ? " (" + doing + ")" : "")); }
+                worst = busy;
+            }
+        }) { IsBackground = true, Name = "UI watch" };
+        thread.Start();
     }
 }

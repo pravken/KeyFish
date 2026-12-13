@@ -134,6 +134,8 @@ Takes effect after saving.	Застосується після збережен�
 Light	Світла
 Dark	Темна
 {0} is running as administrator. Windows does not allow KeyFish to read or change text in it. To work in it, run KeyFish as administrator.	{0} запущено від імені адміністратора. Windows не дозволяє KeyFish читати й змінювати текст у цій програмі. Для роботи в ній запустіть KeyFish від імені адміністратора.
+The hotkey was not applied: the app did not respond to the password field check. Please try again.	Сполучення клавіш не виконано: програма не відповіла на перевірку поля пароля. Повторіть спробу.
+The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again.	Сполучення клавіш не виконано: утримується Shift, Ctrl, Alt або Win. Відпустіть клавіші та повторіть спробу.
 This app	Ця програма
 Unavailable in an app running as administrator	Недоступно в програмі, запущеній від імені адміністратора
 The previous KeyFish session ended with an error. Sending a report to the developer is recommended. The report contains only Windows' description of the error and no typed text; it can be reviewed on GitHub before sending.	Попередній сеанс KeyFish завершився з помилкою. Рекомендується надіслати звіт розробнику. Звіт містить лише опис помилки від Windows і не містить набраного тексту; перед надсиланням його можна переглянути на GitHub.
@@ -232,6 +234,11 @@ Windows 11	Windows 11
 Halloween	Гелловін
 October 24 to November 2	24 жовтня — 2 листопада
 Oct 24 – Nov 2	24.10 — 2.11
+New Year	Новий рік
+December 15 to January 14	15 грудня — 14 січня
+Dec 15 – Jan 14	15.12 — 14.01
+Snowfall	Снігопад
+Snowflakes in KeyFish windows with the New Year theme.	Сніжинки у вікнах KeyFish при новорічній темі.
 Installed	Встановлена
 The following hotkeys are in use by another app: {0}.	Такі поєднання клавіш використовує інша програма: {0}.
 The following hotkeys are not allowed and have been turned off: {0}.	Такі поєднання клавіш неприпустимі й вимкнені: {0}.

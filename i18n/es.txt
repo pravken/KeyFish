@@ -134,6 +134,8 @@ Takes effect after saving.	Se aplica al guardar.
 Light	Claro
 Dark	Oscuro
 {0} is running as administrator. Windows does not allow KeyFish to read or change text in it. To work in it, run KeyFish as administrator.	{0} se ejecuta como administrador. Windows no permite a KeyFish leer ni cambiar texto en ella. Para trabajar en ella, ejecute KeyFish como administrador.
+The hotkey was not applied: the app did not respond to the password field check. Please try again.	El atajo no se ha aplicado: el programa no respondió a la comprobación del campo de contraseña. Inténtelo de nuevo.
+The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again.	El atajo no se ha aplicado: Mayús, Ctrl, Alt o Win está pulsada. Suelte las teclas e inténtelo de nuevo.
 This app	Esta aplicación
 Unavailable in an app running as administrator	No disponible en una aplicación ejecutada como administrador
 The previous KeyFish session ended with an error. Sending a report to the developer is recommended. The report contains only Windows' description of the error and no typed text; it can be reviewed on GitHub before sending.	La sesión anterior de KeyFish terminó con un error. Se recomienda enviar un informe al desarrollador. El informe contiene solo la descripción del error de Windows y ningún texto escrito; puede revisarse en GitHub antes de enviarlo.
@@ -232,6 +234,11 @@ Windows 11	Windows 11
 Halloween	Halloween
 October 24 to November 2	24 de octubre — 2 de noviembre
 Oct 24 – Nov 2	24/10 – 2/11
+New Year	Año Nuevo
+December 15 to January 14	15 de diciembre — 14 de enero
+Dec 15 – Jan 14	15/12 – 14/1
+Snowfall	Nevada
+Snowflakes in KeyFish windows with the New Year theme.	Copos de nieve en las ventanas de KeyFish con el tema de Año Nuevo.
 Installed	Instalada
 The following hotkeys are in use by another app: {0}.	Los siguientes atajos los usa otra aplicación: {0}.
 The following hotkeys are not allowed and have been turned off: {0}.	Los siguientes atajos no están permitidos y se han desactivado: {0}.

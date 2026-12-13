@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Force $bin | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Typer.exe doesn't build" }
 & $csc /nologo /codepage:65001 /out:"$bin\BrowserTyper.exe" "$PSScriptRoot\BrowserTyper.cs"
 if ($LASTEXITCODE -ne 0) { throw "BrowserTyper.exe doesn't build" }
-Copy-Item "$PSScriptRoot\pw.html", "$PSScriptRoot\tx.html" $bin -Force
+Copy-Item "$PSScriptRoot\pw.html", "$PSScriptRoot\tx.html", "$PSScriptRoot\chat.html" $bin -Force
 
 # The user's files and settings are backed up to tests\backup before the tests change them. The copy is on disk,
 # so a run that was cut short (window closed, power lost) is undone by the next run before it starts.
@@ -218,6 +218,10 @@ $bigTests = @(
   @('x: selection layout',    'hello~~%a~~%^ ~~~~~~',                     'руддщ', ''),
   @('x: selection case',      'hello~~%a~~^&~~~~~~',                      'Hello', ''),
   @('x: selection case x2',   'hello~~%a~~^&~~~~~~^&~~~~~~',              'HELLO', ''),
+  @('x: case, Shift held',   'hello~~%a~~+&&?~~~~~~~~~~~~~~~~~~~~~~~~', 'HELLO', ''),   # the second F3 comes while the first is at work
+  # Enter that ends a fixed word is typed again as it was pressed, whatever Shift does after it
+  @('x: Enter, then Shift',   'hello ~~ghbdtn$+~~~~~~?~~',                "hello привет`r`n[Enter]", 'enter'),
+  @('x: Shift+Enter',         'hello ~~ghbdtn+$?~~~~~~',                  "hello привет`r`n[Shift+Enter]", 'enter'),
   @('x: line before cursor',  'hello world~~*|~~~~~~',                    'руддщ цщкдв', ''),
   # The text actions menu
   @('x: menu append result',  ('2^=3^84~~' + $m + '}$' + $e),             '2+3*4 = 14', ''),
@@ -241,15 +245,21 @@ foreach ($t in $tests) {
   "{0} {1,-24} [{2}]" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $t[0], ($r -replace "`r`n", '⏎')
 }
 $pages = "file:///$($bin -replace '\\', '/')"
-if (-not $Only) { foreach ($b in @(@('browser password', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'), @('browser text field', 'tx', 'KFTX', 'KFTX:привет мир'),
-                 @('password after text', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'))) {
+# A chat box (chat.html): Enter sends, Shift+Enter is a new line. A fix made at Enter must send, Shift+Enter must not
+foreach ($b in @(@('browser password', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'), @('browser text field', 'tx', 'KFTX', 'KFTX:привет мир'),
+                 @('password after text', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'),
+                 @('chat: Enter sends', 'chat', 'KFCH', 'KFCH:привет|мир/', 'ghbdtn$~~~~vbh$~~~~'),
+                 @('chat: Shift+Enter', 'chat', 'KFCH', 'KFCH:/привет⏎мир', 'ghbdtn+$?~~~~vbh ~~~~'),
+                 @('chat: Shift after Enter', 'chat', 'KFCH', 'KFCH:привет/', 'ghbdtn$+~~~~~~?~~~~'))) {
+  if ($Only -and $b[0] -notlike $Only) { continue }
   $total++
-  Start-Process "$bin\BrowserTyper.exe" -ArgumentList "`"$pages/$($b[1]).html`" $($b[2]) `"ghbdtn vbh ~~~~`" `"$bin\out.txt`"" -Wait
+  $script = if ($b.Count -gt 4) { $b[4] } else { 'ghbdtn vbh ~~~~' }
+  Start-Process "$bin\BrowserTyper.exe" -ArgumentList "`"$pages/$($b[1]).html`" $($b[2]) `"$script`" `"$bin\out.txt`"" -Wait
   $r = ((Get-Content "$bin\out.txt" -Encoding utf8 -Raw) -replace ' - \[InPrivate\].*', '').Trim()
   $ok = $r -ceq $b[3]; if ($ok) { $pass++ }
   "{0} {1,-24} [{2}]" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $b[0], $r
   Start-Sleep 1
-} }
+}
 "passed: $pass of $total"
 if ($Perf) {
   # Processor time of both KeyFish processes while about 400 keys of mixed text are typed (words in the wrong layout

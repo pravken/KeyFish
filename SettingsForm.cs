@@ -23,9 +23,20 @@ class SettingsForm : Form
     public static readonly int[] ScaleChoices = { 0, 100, 125, 150, 175, 200 };
     int[] scaleShown = ScaleChoices;
     public int ThemeMode;                // see Theme.Mode
-    public int SkinNumber;               // the look chosen (Skin.Number)
+    public int SkinNumber;               // the look marked in the gallery (Skin.Number)
+    public int ShownSkin { get; private set; }    // the one KeyFish had marked there: another number in SkinNumber is the user's pick
+    public int ChosenSkin { get; private set; }   // the one chosen for the whole year, a holiday's own look aside: exported and imported
+
+    public void ShowLook(int shown, int chosen)
+    {
+        SkinNumber = ShownSkin = shown;
+        ChosenSkin = chosen;
+        if (gallery != null && !gallery.IsDisposed) gallery.Selected = shown;
+    }
+
     public bool Holiday = true;          // a holiday's own look while the holiday lasts
     public bool SkinLogo = true, SkinSound = true;   // the look changes the fish and the sound too
+    public bool Snow = true;             // the snow over the windows in the New Year look
     public Color CustomAccent = Skin.DefaultAccent, CustomWindow = Skin.DefaultWindow;   // the colors of the custom look
     public Dictionary<string, string> SoundMap = new Dictionary<string, string>();   // event → sound (Sounds)
     public string SoundsDir;             // where the user's .wav files are
@@ -65,7 +76,7 @@ class SettingsForm : Form
 
     ToggleSwitch tAuto, tEarly, tHints, tTypos, tQuiet, tCtrlZ, tColor, tAutostart, tUpdates, tBadge, tRecent, tSound, tLetters, tTypography;
     DropDown cbLanguage, cbScale, cbTheme, cbQuickKey;
-    ToggleSwitch tHoliday, tSkinLogo, tSkinSound;
+    ToggleSwitch tHoliday, tSkinLogo, tSkinSound, tSnow;
     SkinGallery gallery;
     DropDown[] soundBoxes;
     List<string>[] soundIds;
@@ -84,6 +95,7 @@ class SettingsForm : Form
         ShowInTaskbar = true;
         KeyPreview = true;
         Theme.Apply(this);
+        SnowLayer.Over(this);
         ClientSize = new Size(SideWidth + ContentWidth + 40, 660);
         rebuildTimer.Tick += (s, e) => Rebuild();
     }
@@ -373,7 +385,7 @@ class SettingsForm : Form
 
     // All the settings in one string: the same values and files an export has, and autostart. Not the look's: those
     // apply as soon as they are picked
-    static readonly string[] LookValues = { "Theme", "Holiday", "Skin", "SkinLogo", "SkinSound", "CustomAccent", "CustomWindow" };
+    static readonly string[] LookValues = { "Theme", "Holiday", "Skin", "SkinLogo", "SkinSound", "Snow", "CustomAccent", "CustomWindow" };
     string Snapshot()
     {
         var sb = new StringBuilder(Autostart ? "1" : "0");
@@ -621,6 +633,7 @@ class SettingsForm : Form
 
         tSkinLogo = Toggle(SkinLogo);
         tSkinSound = Toggle(SkinSound);
+        tSnow = Toggle(Snow);
         tHoliday = Toggle(Holiday);
         Row(page, ref y, L.T("Значок в стиле темы", "Themed icon"), L.T("Логотип и значок в области уведомлений.", "The logo and the notification area icon."), tSkinLogo);
         // The sound with a button to hear it, beside its switch
@@ -633,18 +646,20 @@ class SettingsForm : Form
         soundHolder.Controls.Add(listen);
         soundHolder.Controls.Add(tSkinSound);
         Row(page, ref y, L.T("Звук темы", "Theme sound"), L.T("Используется как звук исправления.", "Used as the correction sound."), soundHolder);
+        Row(page, ref y, L.T("Снегопад", "Snowfall"), L.T("Снежинки в окнах KeyFish при новогодней теме.", "Snowflakes in KeyFish windows with the New Year theme."), tSnow);
         var seasons = Skin.All.Where(k => k.Season != null).Select(k => k.Name + ": " + k.SeasonText);
         Row(page, ref y, L.T("Автоматически включать праздничные темы", "Turn on holiday themes automatically"), string.Join("; ", seasons) + ".", tHoliday);
 
         gallery.SelectedChanged += (s, e) => LookChanged();
         if (Theme.Contrast)
         {
-            gallery.Enabled = tSkinLogo.Enabled = tSkinSound.Enabled = tHoliday.Enabled = listen.Enabled = false;
+            gallery.Enabled = tSkinLogo.Enabled = tSkinSound.Enabled = tSnow.Enabled = tHoliday.Enabled = listen.Enabled = false;
             foreach (var sw in swatches) sw.Enabled = false;
         }
         cbTheme.SelectedIndexChanged += (s, e) => { gallery.Dark = dark(); LookChanged(); };
         tSkinLogo.CheckedChanged += (s, e) => { gallery.Logo = tSkinLogo.Checked; LookChanged(); };
         tSkinSound.CheckedChanged += (s, e) => LookChanged();
+        tSnow.CheckedChanged += (s, e) => LookChanged();
         tHoliday.CheckedChanged += (s, e) => LookChanged();
     }
 
@@ -1797,7 +1812,7 @@ class SettingsForm : Form
             { "LayoutBadge", LayoutBadge ? 1 : 0 }, { "RecentMenu", RecentMenu ? 1 : 0 }, { "QuickKey", QuickKey }, { "Sound", Sound ? 1 : 0 }, { "Typography", Typography ? 1 : 0 },
             { "TrayLetters", TrayLetters ? 1 : 0 },
             { "Language", Language }, { "UiScale", UiScale }, { "Theme", ThemeMode }, { "Holiday", Holiday ? 1 : 0 },
-            { "Skin", SkinNumber }, { "SkinLogo", SkinLogo ? 1 : 0 }, { "SkinSound", SkinSound ? 1 : 0 },
+            { "Skin", ChosenSkin }, { "SkinLogo", SkinLogo ? 1 : 0 }, { "SkinSound", SkinSound ? 1 : 0 }, { "Snow", Snow ? 1 : 0 },
             { "CustomAccent", CustomAccent.ToArgb() }, { "CustomWindow", CustomWindow.ToArgb() }
         };
         for (int i = 0; i < Hotkeys.Length; i++) v["Hotkey" + (i + 1)] = (int)Hotkeys[i];
@@ -1873,9 +1888,10 @@ class SettingsForm : Form
         if (values.TryGetValue("UiScale", out n)) UiScale = Array.IndexOf(ScaleChoices, n) >= 0 ? n : 0;
         if (values.TryGetValue("Theme", out n)) ThemeMode = Math.Max(0, Math.Min(n, 2));
         if (values.TryGetValue("Holiday", out n)) Holiday = n != 0;
-        if (values.TryGetValue("Skin", out n)) SkinNumber = Skin.Find(n).Number;
+        if (values.TryGetValue("Skin", out n)) ChosenSkin = Skin.Find(n).Number;
         if (values.TryGetValue("SkinLogo", out n)) SkinLogo = n != 0;
         if (values.TryGetValue("SkinSound", out n)) SkinSound = n != 0;
+        if (values.TryGetValue("Snow", out n)) Snow = n != 0;
         if (values.TryGetValue("CustomAccent", out n) && n != 0) CustomAccent = Color.FromArgb(255, Color.FromArgb(n));
         if (values.TryGetValue("CustomWindow", out n) && n != 0) CustomWindow = Color.FromArgb(255, Color.FromArgb(n));
         for (int i = 0; i < Hotkeys.Length; i++)
@@ -1916,6 +1932,7 @@ class SettingsForm : Form
         SkinNumber = gallery.Selected;
         SkinLogo = tSkinLogo.Checked;
         SkinSound = tSkinSound.Checked;
+        Snow = tSnow.Checked;
         for (int i = 0; i < Hotkeys.Length; i++) Hotkeys[i] = hotkeyBoxes[i].Value;
 
         gridApps.EndEdit();
@@ -2291,7 +2308,7 @@ static class SettingsArchive
     public static readonly string[] Values =
     {
         "AutoCorrect", "Typos", "QuietFullscreen", "SwitchWhileTyping", "Hints", "UndoCtrlZ", "LayoutColor", "CheckUpdates", "LayoutBadge", "RecentMenu", "QuickKey", "Sound", "TrayLetters", "Typography",
-        "Language", "UiScale", "Theme", "Holiday", "Skin", "SkinLogo", "SkinSound", "CustomAccent", "CustomWindow", "Hotkey1", "Hotkey2", "Hotkey3", "Hotkey4", "Hotkey5", "Hotkey6", "Hotkey7", "Hotkey8", "Hotkey9", "Hotkey10"
+        "Language", "UiScale", "Theme", "Holiday", "Skin", "SkinLogo", "SkinSound", "Snow", "CustomAccent", "CustomWindow", "Hotkey1", "Hotkey2", "Hotkey3", "Hotkey4", "Hotkey5", "Hotkey6", "Hotkey7", "Hotkey8", "Hotkey9", "Hotkey10"
     };
     static readonly string[] FileNames = { "replacements.txt", "exclusions.txt", "ignored-words.txt", "learned-words.txt", "app-layouts.txt", "no-auto-layouts.txt", "layout-colors.txt", "sounds.txt" };
 

@@ -464,6 +464,7 @@ partial class App : ApplicationContext
         DateTime.TryParseExact(GetSetting("HolidayDeclined", 0).ToString(), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out Theme.Declined);
         Theme.SkinLogo = GetSetting("SkinLogo", 1) != 0;
         Theme.SkinSound = GetSetting("SkinSound", 1) != 0;
+        Theme.Snow = GetSetting("Snow", 1) != 0;
         Skin.SetCustom(Color.FromArgb(GetSetting("CustomAccent", 0)), Color.FromArgb(GetSetting("CustomWindow", 0)));
         Theme.Refresh();
         statsBase = GetSetting("StatsTotal", 0);
@@ -619,6 +620,7 @@ partial class App : ApplicationContext
         cleanup.Tick += (s, e) => { cleanup.Stop(); cleanup.Dispose(); Updater.CleanUp(); };
         cleanup.Start();
         KeyboardWatcher.ReadyAt = DateTime.Now;
+        UiWatch.Start(watcher);
     }
 
     // Nothing is sent by KeyFish itself: the report opens as a new GitHub issue for the user to read and submit,
@@ -665,9 +667,6 @@ partial class App : ApplicationContext
         FileQueue.Flush(2000);   // words KeyFish has just learned reach the files before Settings reads them
         string ignoredBefore = ReadText(ignoredPath), learnedBefore = ReadText(learnedPath);
 
-        // The gallery marks the look in use, a holiday's own one on its days too: choosing another one is then seen
-        int shownSkin = Theme.Contrast ? Theme.Chosen : Theme.Skin.Number;
-
         // Global hotkeys are off only while a hotkey field listens for keys, otherwise they couldn't be assigned:
         // the window applies changes at once and may stay open, and the hotkeys keep working meanwhile
         Action<bool> recording = on =>
@@ -679,28 +678,25 @@ partial class App : ApplicationContext
         try
         {
             // Apply keeps the window open, and a look applies as soon as it is picked
-            settingsForm = NewSettingsForm(shownSkin, ignoredBefore, learnedBefore);
+            settingsForm = NewSettingsForm(ignoredBefore, learnedBefore);
             // Settings apply at every change: the copy is made once, before the first of them, and again before an import
             bool backedUp = false;
             settingsForm.Apply = f =>
             {
                 var keysBefore = Enumerable.Range(0, HotkeyDefaults.Length).Select(GetHotkey).ToArray();
-                bool rebuild = ApplySettings(f, shownSkin, ignoredBefore, learnedBefore, !backedUp || f.Replacing);
+                bool rebuild = ApplySettings(f, ignoredBefore, learnedBefore, !backedUp || f.Replacing);
                 // New hotkeys take effect at once; one taken by another app is said when it is chosen
                 if (!hotkeysOff && !keysBefore.SequenceEqual(Enumerable.Range(0, HotkeyDefaults.Length).Select(GetHotkey))) WarnHotkeys(RegisterHotkeys());
                 backedUp = true;
-                // The next Apply starts from this one: the word lists as they were in the window, the look now in use
+                // The next Apply starts from this one: the word lists as they were in the window
                 ignoredBefore = f.Ignored;
                 learnedBefore = f.Learned;
-                shownSkin = Theme.Contrast ? Theme.Chosen : Theme.Skin.Number;
                 return rebuild;
             };
             settingsForm.ApplyLook = f =>
             {
                 if (!backedUp) { Backup(ignoredBefore, learnedBefore); backedUp = true; }
-                bool rebuild = ApplyLook(f, shownSkin);
-                shownSkin = Theme.Contrast ? Theme.Chosen : Theme.Skin.Number;
-                return rebuild;
+                return ApplyLook(f);
             };
             settingsForm.ShowDialog();
         }
@@ -713,7 +709,7 @@ partial class App : ApplicationContext
         }
     }
 
-    SettingsForm NewSettingsForm(int shownSkin, string ignored, string learned)
+    SettingsForm NewSettingsForm(string ignored, string learned)
     {
         var keys = new Keys[HotkeyDefaults.Length];
         for (int i = 0; i < keys.Length; i++) keys[i] = GetHotkey(i);
@@ -725,17 +721,18 @@ partial class App : ApplicationContext
             StatsDaysSince = GetSetting("StatsDaysSince", DayKey(DateTime.Today)), ResetStats = ResetStats,
             OpenAbout = owner => ShowAbout(owner), Updates = Packaged.Yes ? null : updates,
             BackupDir = backupDir, TrayLetters = trayLetters, LayoutColors = new Dictionary<string, Color>(layoutColors, StringComparer.OrdinalIgnoreCase), AutoCorrect = autoCorrect, LayoutBadge = showBadge, Sound = playSound, SoundMap = new Dictionary<string, string>(Sounds.Map), SoundsDir = Sounds.Dir, RecentMenu = watcher.KeepRecent, Typography = watcher.Typography, QuickKey = watcher.QuickKey, Typos = watcher.FixTypos, QuietFullscreen = watcher.QuietFullscreen, SwitchWhileTyping = watcher.SwitchWhileTyping, Hints = watcher.Hints, UndoCtrlZ = watcher.UndoWithCtrlZ, LayoutColor = showLayout, Autostart = IsAutostart(),
-            CheckUpdates = GetSetting("CheckUpdates", 1) != 0, Hotkeys = keys, Language = L.Setting, UiScale = GetSetting("UiScale", 0), ThemeMode = Theme.Mode, SkinNumber = shownSkin, Holiday = Theme.Holidays, SkinLogo = Theme.SkinLogo, SkinSound = Theme.SkinSound, CustomAccent = Skin.Custom.Accent, CustomWindow = Skin.Custom.Window,
+            CheckUpdates = GetSetting("CheckUpdates", 1) != 0, Hotkeys = keys, Language = L.Setting, UiScale = GetSetting("UiScale", 0), ThemeMode = Theme.Mode, Holiday = Theme.Holidays, SkinLogo = Theme.SkinLogo, SkinSound = Theme.SkinSound, Snow = Theme.Snow, CustomAccent = Skin.Custom.Accent, CustomWindow = Skin.Custom.Window,
             Replacements = ReadText(replacementsPath), Exclusions = ReadText(exclusionsPath), Ignored = ignored, Learned = learned,
             AppLayouts = ReadText(appLayoutsPath), NoAutoLayouts = ReadText(noAutoPath), InstalledLayouts = new List<LayoutTable>(watcher.Layouts.All)
         };
         form.Icon = iconEn;
+        ShowLook(form);
         return form;
     }
 
     // Settings → Apply: KeyFish takes the window's values and keeps them. True if the window has to be opened again
     // to show them (another language, theme or look)
-    bool ApplySettings(SettingsForm f, int shownSkin, string ignoredBefore, string learnedBefore, bool backup)
+    bool ApplySettings(SettingsForm f, string ignoredBefore, string learnedBefore, bool backup)
     {
         // What was there before the first change in the window goes to backups\, the newest ten are kept
         if (backup) Backup(ignoredBefore, learnedBefore);
@@ -770,7 +767,7 @@ partial class App : ApplicationContext
         WriteIfChanged(noAutoPath, f.NoAutoLayouts);
         LoadAppLayouts();
         watcher.ReloadSoon();
-        bool themeChanged = ApplyLook(f, shownSkin);
+        bool themeChanged = ApplyLook(f);
         if (f.UiScale != GetSetting("UiScale", 0))
         {
             SetSetting("UiScale", f.UiScale);
@@ -787,7 +784,7 @@ partial class App : ApplicationContext
     }
 
     // The look's part of Settings, applied as soon as it is picked there. True if anything about it changed
-    bool ApplyLook(SettingsForm f, int shownSkin)
+    bool ApplyLook(SettingsForm f)
     {
         bool themeChanged = false;
         if (f.ThemeMode != Theme.Mode)
@@ -796,18 +793,19 @@ partial class App : ApplicationContext
             SetSetting("Theme", f.ThemeMode);
             themeChanged = Theme.Refresh();
         }
-        if (f.Holiday != Theme.Holidays || f.SkinNumber != shownSkin)
+        // An import brings the look chosen for the whole year, a pick in the gallery is for today
+        bool picked = !f.Replacing && f.SkinNumber != f.ShownSkin, imported = f.Replacing && f.ChosenSkin != Theme.Chosen;
+        if (f.Holiday != Theme.Holidays || picked || imported)
         {
             SetSetting("Holiday", f.Holiday ? 1 : 0);
+            // Switched on again, the holidays' looks come even if one was declined
+            if (f.Holiday && !Theme.Holidays) Theme.Declined = DateTime.MinValue;
             Theme.Holidays = f.Holiday;
-            if (f.SkinNumber != shownSkin)
-            {
-                // Another look chosen on a holiday's days wins over the holiday's own one until they end
-                SetSetting("Skin", f.SkinNumber);
-                Theme.Chosen = f.SkinNumber;
-                Theme.Declined = Skin.Declines(f.SkinNumber, DateTime.Today);
-                SetSetting("HolidayDeclined", Theme.Declined == DateTime.MinValue ? 0 : DayKey(Theme.Declined));
-            }
+            // Another look picked on a holiday's days wins over the holiday's own one until they end
+            if (picked) Skin.Pick(f.SkinNumber, f.Holiday, DateTime.Today, ref Theme.Chosen, ref Theme.Declined);
+            else if (imported) Theme.Chosen = f.ChosenSkin;
+            SetSetting("Skin", Theme.Chosen);
+            SetSetting("HolidayDeclined", Theme.Declined == DateTime.MinValue ? 0 : DayKey(Theme.Declined));
             if (Theme.Refresh()) themeChanged = true;
         }
         Color accent = f.CustomAccent, window = f.CustomWindow;
@@ -831,9 +829,18 @@ partial class App : ApplicationContext
             SetSetting("SkinSound", f.SkinSound ? 1 : 0);
             Theme.SkinSound = f.SkinSound;
         }
+        if (f.Snow != Theme.Snow)
+        {
+            SetSetting("Snow", f.Snow ? 1 : 0);
+            Theme.Snow = f.Snow;
+        }
         if (themeChanged || fishOnly) RebuildMenu();
+        ShowLook(f);
         return themeChanged;
     }
+
+    // The gallery in Settings marks the look in use, a holiday's own one on its days too: picking another one is then seen
+    static void ShowLook(SettingsForm f) { f.ShowLook(Theme.Contrast ? Theme.Chosen : Theme.Skin.Number, Theme.Chosen); }
 
     void Backup(string ignoredBefore, string learnedBefore)
     {

@@ -17,6 +17,7 @@ class Skin
     public Color Latin, Other;            // the letters icon in the tray: a Latin layout and another alphabet
     public bool TintTray;                 // the tray fish takes those colors too, instead of its blue and orange
     public bool Hat, Bats, Night;         // a witch's hat on the fish, bats instead of bubbles, the night aquarium
+    public bool Santa, Snow;              // a Santa hat on the fish; snowflakes instead of bubbles and falling over the windows
     public string Sound = "bloop";        // its correction sound (Sounds.Builtin)
 
     public string Name { get { return L.T(NameRu, NameEn); } }
@@ -52,6 +53,22 @@ class Skin
         TintTray = true, Hat = true, Bats = true, Night = true, Sound = "ghost",
     };
 
+    // A winter night: fir green and gold, a red hat and snow
+    public static readonly Skin NewYear = new Skin
+    {
+        Number = 3, NameRu = "Новый год", NameEn = "New Year",
+        Season = day => (day.Month == 12 && day.Day >= 15) || (day.Month == 1 && day.Day <= 14),
+        SeasonRu = "15 декабря — 14 января", SeasonEn = "December 15 to January 14", ShortRu = "15.12 — 14.01", ShortEn = "Dec 15 – Jan 14",
+        Light = new Palette(Color.FromArgb(236, 242, 249), Color.FromArgb(250, 252, 255), Color.FromArgb(219, 228, 238),
+            Color.White, Color.FromArgb(204, 215, 228), Color.FromArgb(225, 234, 244), Color.FromArgb(217, 228, 241)),
+        Dark = new Palette(Color.FromArgb(22, 29, 42), Color.FromArgb(32, 41, 57), Color.FromArgb(17, 23, 34),
+            Color.FromArgb(35, 45, 62), Color.FromArgb(62, 78, 104), Color.FromArgb(44, 56, 77), Color.FromArgb(50, 63, 86)),
+        Accent = Color.FromArgb(18, 122, 78),
+        DiscCenter = Color.FromArgb(92, 148, 214), DiscEdge = Color.FromArgb(20, 48, 106),
+        Latin = Color.FromArgb(22, 132, 84), Other = Color.FromArgb(222, 146, 24),
+        TintTray = true, Santa = true, Snow = true, Sound = "chime",
+    };
+
     // The user's own: an accent color (switches, buttons, the selection and the fish) and a color the windows lean to (Paint)
     public static readonly Color DefaultAccent = Color.FromArgb(0, 128, 120), DefaultWindow = Color.FromArgb(0, 128, 120);
     public Color Window;                  // the custom look's window color
@@ -59,7 +76,7 @@ class Skin
     public static Skin Custom { get { return custom ?? (custom = Make(DefaultAccent, DefaultWindow)); } }
 
     static Skin[] all;
-    public static Skin[] All { get { return all ?? (all = new[] { Classic, Halloween, Custom }); } }
+    public static Skin[] All { get { return all ?? (all = new[] { Classic, Halloween, NewYear, Custom }); } }
 
     // A custom skin with these colors: for Settings to show one before it is saved
     public static Skin Make(Color accent, Color window)
@@ -119,6 +136,16 @@ class Skin
     {
         var holiday = Holiday(day);
         return holiday != null && holiday.Number != chosen ? day.Date : DateTime.MinValue;
+    }
+
+    // A look picked in Settings: what is chosen and declined from now on. A holiday's own look picked on its days is
+    // only let back, the look chosen for the rest of the year stays
+    public static void Pick(int number, bool holidays, DateTime day, ref int chosen, ref DateTime declined)
+    {
+        var holiday = Holiday(day);
+        if (holidays && holiday != null && holiday.Number == number) { declined = DateTime.MinValue; return; }
+        chosen = number;
+        declined = Declines(number, day);
     }
 
     // The holiday whose days these are, or null

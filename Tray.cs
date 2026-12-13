@@ -19,7 +19,7 @@ partial class App
         idle = false;
         trayTimer.Interval = 150;
         // A new day may bring a holiday's look, or take it away
-        if (DateTime.Today != themeDay) { themeDay = DateTime.Today; if (Theme.Refresh()) RebuildMenu(); }
+        if (DateTime.Today != themeDay) { themeDay = DateTime.Today; if (Theme.Refresh()) LookChanged(); }
         UpdateTrayIcon();
     }
 
@@ -219,12 +219,13 @@ partial class App
         using (var bmp = source.ToBitmap())
         {
             var colored = LayoutColors.Recolor(bmp, color);
-            if (Theme.LogoSkin.Hat)
+            if (Theme.LogoSkin.Hat || Theme.LogoSkin.Santa)
                 using (var g = Graphics.FromImage(colored))
                 {
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     g.ScaleTransform(colored.Width / 64f, colored.Height / 64f);
-                    FishLogo.Hat(g, colored.Width <= 20);
+                    if (Theme.LogoSkin.Santa) FishLogo.SantaHat(g, colored.Width <= 20);
+                    else FishLogo.Hat(g, colored.Width <= 20);
                 }
             return colored;
         }
@@ -594,8 +595,16 @@ partial class App
         if (e.Category != UserPreferenceCategory.General && e.Category != UserPreferenceCategory.Color && e.Category != UserPreferenceCategory.VisualStyle &&
             e.Category != UserPreferenceCategory.Accessibility) return;   // Accessibility: high contrast on or off
         if (!Theme.Refresh()) return;
+        LookChanged();
+    }
+
+    // Another look or theme came by itself: the menu and the Settings window, if open, follow
+    void LookChanged()
+    {
         RebuildMenu();
-        if (settingsForm != null) settingsForm.SystemThemeChanged();
+        if (settingsForm == null) return;
+        ShowLook(settingsForm);
+        settingsForm.SystemThemeChanged();
     }
 
     void RebuildMenu()

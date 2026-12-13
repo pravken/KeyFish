@@ -10,6 +10,7 @@ using System.Windows.Forms;
 // Script: letters and ; . , - are keys, ' ' space, '<' Backspace, '#' CapsLock, '|' Pause, '~' a 60 ms pause,
 // '^x' Shift+x, '%x' Ctrl+x, '*x' Alt+x, '[' hold Ctrl, ']' release Ctrl, '!' a tap of Shift alone, '=' the =/+ key,
 // '@' F2, '&' F3, '/' the /? key, '(' Home, ')' End, '{' Up (the navigation keys, not the numpad's).
+// '+' hold Shift, '?' release it.
 // For KeyFish's own menu, which takes the focus: '_' a 60 ms pause, '}' Down, '$' Enter, '`' Esc — these go on while
 // another window is in front. "full" makes the window borderless full screen. Options go in one argument, separated by
 // ';': "title=…" sets the window title, "full", and "keys", which adds Pause and F1–F12 that reached the window to the
@@ -36,6 +37,8 @@ static class Typer
         {
             if (option.StartsWith("title=")) f.Text = option.Substring(6);   // for the rules by window title
             if (option == "full") { f.FormBorderStyle = FormBorderStyle.None; f.WindowState = FormWindowState.Maximized; }
+            if (option == "enter")   // how Enter reached the window: [Enter] or [Shift+Enter]
+                tb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Enter) seen.Append(e.Shift ? "[Shift+Enter]" : "[Enter]"); };
             if (option == "keys")
                 tb.KeyDown += (o, e) =>
                 {
@@ -56,6 +59,8 @@ static class Typer
             if (c == ']') { steps.Enqueue(() => keybd_event(0x11, 0, 2, UIntPtr.Zero)); continue; }
             if (c == '~') { steps.Enqueue(() => { }); continue; }
             if (c == '!') { steps.Enqueue(() => Key(0x10)); continue; }
+            if (c == '+') { steps.Enqueue(() => keybd_event(0x10, 0, 0, UIntPtr.Zero)); continue; }
+            if (c == '?') { steps.Enqueue(() => keybd_event(0x10, 0, 2, UIntPtr.Zero)); continue; }
             if (c == '_' || c == '}' || c == '$' || c == '`')
             {
                 byte menuKey = c == '}' ? (byte)0x28 : c == '$' ? (byte)0x0D : c == '`' ? (byte)0x1B : (byte)0;

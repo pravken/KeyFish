@@ -134,6 +134,8 @@ Takes effect after saving.	Примениће се након чувања.
 Light	Светла
 Dark	Тамна
 {0} is running as administrator. Windows does not allow KeyFish to read or change text in it. To work in it, run KeyFish as administrator.	{0} је покренута као администратор. Windows не дозвољава програму KeyFish да чита и мења текст у њој. Да би радио у њој, покрените KeyFish као администратор.
+The hotkey was not applied: the app did not respond to the password field check. Please try again.	Пречица није извршена: програм није одговорио на проверу поља за лозинку. Покушајте поново.
+The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again.	Пречица није извршена: држи се тастер Shift, Ctrl, Alt или Win. Отпустите тастере и покушајте поново.
 This app	Овај програм
 Unavailable in an app running as administrator	Није доступно у апликацији покренутој као администратор
 The previous KeyFish session ended with an error. Sending a report to the developer is recommended. The report contains only Windows' description of the error and no typed text; it can be reviewed on GitHub before sending.	Претходна сесија програма KeyFish завршена је грешком. Препоручује се да пошаљете извештај програмеру. Извештај садржи само опис грешке из Windows-а и не садржи откуцани текст; пре слања може се прегледати на GitHub-у.
@@ -232,6 +234,11 @@ Windows 11	Windows 11
 Halloween	Ноћ вештица
 October 24 to November 2	24. октобар — 2. новембар
 Oct 24 – Nov 2	24.10. — 2.11.
+New Year	Нова година
+December 15 to January 14	15. децембар — 14. јануар
+Dec 15 – Jan 14	15.12. — 14.1.
+Snowfall	Снежне падавине
+Snowflakes in KeyFish windows with the New Year theme.	Пахуље у прозорима KeyFish уз новогодишњу тему.
 Installed	Инсталирана
 The following hotkeys are in use by another app: {0}.	Следеће пречице користи друга апликација: {0}.
 The following hotkeys are not allowed and have been turned off: {0}.	Следеће пречице нису дозвољене и искључене су: {0}.

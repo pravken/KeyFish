@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO.MemoryMappedFiles;
@@ -17,7 +17,7 @@ using System.Windows.Forms;
 // 16–19: the question's number; 20–23: the number answered, 24–39: the caret (left, top, width, height; height 0: none).
 // Bytes 40–55, for the diagnostics log: checks made, focus changes seen, microseconds spent reading the focus.
 // Bytes 56–59: focus changes in the window in front (another field, another window): a word kept unchecked may be
-// fixed along with a later one only while this number stays the same.
+// fixed along with a later one only while this number stays the same. Bytes 60–63: the guard's .NET heap in KB.
 // Bytes 64–79, the check of a fix, asked for in the diagnostics mode only: the question's number, the answer's
 // number, the answer (0 unknown, 1 there, 2 there but in another case, 3 not there), the text's length; from byte 80
 // the text itself, UTF-16, up to 120 characters. It lives only in this memory, shared by KeyFish and its own guard.
@@ -177,9 +177,9 @@ class PasswordGuardClient
             var g = guard;
             g.Refresh();
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                 "private {0:0.0} MB, processor {1:0.0} s, {2} checks taking {3:0.0} s, {4} focus changes",
+                                 "private {0:0.0} MB, managed {5:0.0} MB, handles {6}, processor {1:0.0} s, {2} checks taking {3:0.0} s, {4} focus changes",
                                  g.PrivateMemorySize64 / 1048576.0, g.TotalProcessorTime.TotalSeconds,
-                                 view.ReadInt32(40), view.ReadInt64(48) / 1e6, view.ReadInt32(44));
+                                 view.ReadInt32(40), view.ReadInt64(48) / 1e6, view.ReadInt32(44), view.ReadInt32(60) / 1024.0, g.HandleCount);
         }
         catch { return "not running"; }
     }
@@ -219,6 +219,50 @@ class PasswordGuardClient
 
     int lastKill;
 
+    // UI Automation and the accessibility objects the guard reads keep a little memory of Windows' own for the app
+    // windows they have talked to and never give it back (measured: about 0.3 MB for each start of a browser; .NET's
+    // own part stays small). A guard grown by RecycleGrowth over the least it took is replaced, only while the
+    // keyboard has rested for minutes: until the new one answers (a second or two) nothing is corrected
+#if RECYCLE_TEST
+    const long RecycleGrowth = 2L << 20;   // tests: replaced after a few browser starts and 20 s of rest
+    const int RecycleIdle = 20 * 1000;
+    const int GrowthCheckEvery = 5000;
+#else
+    const long RecycleGrowth = 40L << 20;
+    const int RecycleIdle = 3 * 60 * 1000;
+    const int GrowthCheckEvery = 60000;
+#endif
+    long leastMemory;   // the least the running guard has taken so far (0: not measured yet)
+    int lastGrowthCheck;
+    volatile bool recycling;
+
+    // Called now and then with how long the keyboard and mouse have rested; a line for the diagnostics log when the
+    // guard was replaced, otherwise null
+    public string RecycleIfGrown(int idleMs)
+    {
+        if (lastGrowthCheck != 0 && Environment.TickCount - lastGrowthCheck < GrowthCheckEvery) return null;
+        lastGrowthCheck = Environment.TickCount | 1;
+        long now;
+        try
+        {
+            var g = guard;
+            if (g == null || g.HasExited || DateTime.UtcNow - guardStarted < TimeSpan.FromMinutes(1)) return null;   // still loading
+            g.Refresh();
+            now = g.PrivateMemorySize64;
+        }
+        catch { return null; }
+        if (leastMemory == 0 || now < leastMemory) leastMemory = now;
+        if (idleMs < RecycleIdle || now - leastMemory < RecycleGrowth) return null;
+        string line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "the password check replaced: it grew from {0:0.0} MB to {1:0.0} MB", leastMemory / 1048576.0, now / 1048576.0);
+        lock (sync)
+        {
+            recycling = true;
+            try { guard.Kill(); } catch { recycling = false; return null; }   // Exited starts a new one
+        }
+        return line;
+    }
+
     void KillStuck()
     {
         lock (sync)
@@ -256,6 +300,9 @@ class PasswordGuardClient
     {
         // It crashed (it leaves with 0 only together with KeyFish): Windows' record of it goes to crash.log once written
         answeredSinceStart = false;
+        leastMemory = 0;
+        // Replaced on purpose because it grew (RecycleIfGrown): not a crash, and not counted as one
+        if (recycling) { recycling = false; ScheduleStart(500); return; }
         int code = 0;
         try { code = guard.ExitCode; } catch { }
         if (code != 0)
@@ -499,6 +546,7 @@ static class PasswordGuardProcess
             micros += (Stopwatch.GetTimestamp() - started) * 1000000 / Stopwatch.Frequency;
             view.Write(40, ++count);
             view.Write(48, micros);
+            view.Write(60, (int)(GC.GetTotalMemory(false) / 1024));   // diagnostics: what of its memory is .NET's own
             // At most ten times a second: keystrokes and focus events in between merge into one check. A check a fix
             // or a hotkey waits for comes sooner, after a short pause that still merges the keys of a fast typist
             if (urgent == null) Thread.Sleep(100);

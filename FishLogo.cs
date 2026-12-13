@@ -52,6 +52,16 @@ static class FishLogo
             using (var p = new Pen(Color.FromArgb(70, 255, 255, 255), 1.2f)) g.DrawArc(p, 3, 3, 58, 58, 200, 110);
         }
 
+        // Snow falls behind the fish, the still flakes of the icon or a looping stream
+        if (skin.Snow)
+            for (int i = 0; i < SnowX.Length; i++)
+            {
+                float t = bubbles < 0 ? SnowY[i] : (bubbles + SnowY[i]) % 1;
+                float alpha = Math.Min(1, Math.Min(t, 1 - t) / 0.15f);
+                Snowfall.Star(g, SnowX[i] + (bubbles < 0 ? 0 : 1.5f * (float)Math.Sin((t * 4 + i) * Math.PI)), 3 + 56 * t, i % 2 == 0 ? 3.2f : 2.4f,
+                              t * 120 + i * 20, Color.FromArgb((int)(220 * alpha), white));
+            }
+
         // Tail: bends around the point where it meets the body
         var tailState = g.Save();
         g.TranslateTransform(41, 32);
@@ -108,6 +118,7 @@ static class FishLogo
         if (eyeOpen > 0.5f) using (var b = new SolidBrush(white)) g.FillEllipse(b, 17.6f, 27.6f, 1.6f, 1.6f);
 
         if (skin.Hat) Hat(g);
+        if (skin.Santa) SantaHat(g);
 
         // Bubbles rise from the mouth; on Halloween, bats
         if (skin.Bats)
@@ -115,6 +126,7 @@ static class FishLogo
             if (bubbles < 0) { Bat(g, 8.5f, 15.5f, 5f, 0.3f, 1); Bat(g, 15.5f, 7.5f, 3.6f, 0.75f, 1); }
             else for (int i = 0; i < 2; i++) BatFlight(g, (bubbles + i * 0.5f) % 1, i);
         }
+        else if (skin.Snow) { }
         else if (bubbles < 0)
             using (var p = new Pen(Color.FromArgb(230, white), 1.6f))
             {
@@ -127,6 +139,7 @@ static class FishLogo
         g.Restore(saved);
     }
 
+    static readonly float[] SnowX = { 10, 48, 41, 18, 55 }, SnowY = { 0.3f, 0.2f, 0.8f, 0.82f, 0.45f };
     static readonly float[] BubbleSizes = { 3f, 2.2f, 2.6f };
 
     static readonly Color HatColor = Color.FromArgb(52, 28, 74), BatColor = Color.FromArgb(38, 20, 52);
@@ -150,6 +163,31 @@ static class FishLogo
         using (var p = new Pen(Color.FromArgb(255, 150, 40), 2f)) g.DrawLine(p, 16, 18.6f, 26.6f, 17.8f);
         using (var b = new SolidBrush(HatColor)) g.FillEllipse(b, 10.5f, 19.2f, 21, 4.6f);
         using (var p = new Pen(Color.FromArgb(90, 255, 255, 255), 0.6f)) g.DrawArc(p, 11, 19.4f, 20, 4, 190, 120);
+        g.Restore(state);
+    }
+
+    // A Santa hat, its end fallen back over the head. bold: as for Hat
+    public static void SantaHat(Graphics g, bool bold = false)
+    {
+        var state = g.Save();
+        if (bold) { g.TranslateTransform(20, 23); g.ScaleTransform(1.4f, 1.4f); g.TranslateTransform(-20, -21); }
+        using (var cone = new GraphicsPath())
+        {
+            cone.AddBezier(12.5f, 20, 13.5f, 12, 18, 5.5f, 26, 5);
+            cone.AddBezier(26, 5, 32, 4.8f, 36, 8, 37.5f, 13);
+            cone.AddBezier(37.5f, 13, 33.5f, 10.5f, 30, 11, 28.8f, 13);
+            cone.AddBezier(28.8f, 13, 28.5f, 16, 28.8f, 18, 29.3f, 20);
+            cone.CloseFigure();
+            using (var b = new LinearGradientBrush(new PointF(12, 0), new PointF(38, 0), Color.FromArgb(232, 58, 66), Color.FromArgb(176, 22, 38))) g.FillPath(b, cone);
+        }
+        // White fur: the brim and the ball at the end
+        using (var edge = new Pen(Color.FromArgb(70, 30, 70, 130), 0.7f))
+        using (var fur = new SolidBrush(Color.White))
+        {
+            using (var brim = Theme.Rounded(new RectangleF(10.2f, 18.2f, 21.6f, 5.4f), 2.6f)) { g.FillPath(fur, brim); g.DrawPath(edge, brim); }
+            g.FillEllipse(fur, 34.6f, 11, 6, 6);
+            g.DrawEllipse(edge, 34.6f, 11, 6, 6);
+        }
         g.Restore(state);
     }
 
@@ -340,7 +378,7 @@ class Aquarium : Control
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         double t = Elapsed;
         float w = Width, h = Height;
-        bool night = Theme.LogoSkin.Night;
+        bool night = Theme.LogoSkin.Night, snow = Theme.LogoSkin.Snow;
 
         // The window behind, then the water level: rises in the first second, drains in the last one
         g.Clear(Parent != null ? Parent.BackColor : Theme.Back);
@@ -373,7 +411,8 @@ class Aquarium : Control
         using (var b = new SolidBrush(night ? Color.FromArgb(150, 255, 170, 60) : Color.FromArgb(70, 255, 255, 255)))
             foreach (var p in specks)
             {
-                float y = (float)((p.Y * h - t * 18) % h + h) % h;
+                float y = (float)((p.Y * h + t * (snow ? 24 : -18)) % h + h) % h;
+                if (snow) { Snowfall.Star(g, p.X * w + 6 * (float)Math.Sin(t * 2 + p.Y * 9), y, 3 + 3 * p.X, (float)t * 30, Color.FromArgb(150, Color.White)); continue; }
                 g.FillEllipse(b, p.X * w + 6 * (float)Math.Sin(t * 2 + p.Y * 9), y, 2.5f, 2.5f);
             }
 

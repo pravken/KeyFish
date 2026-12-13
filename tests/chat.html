@@ -1,0 +1,14 @@
+﻿<!doctype html><meta charset=utf-8><title>KFCH</title>
+<!-- A chat box as in Teams or Telegram on the web: Enter sends the message, Shift+Enter starts a new line in it.
+     The window title shows what was sent ("|" between messages, ⏎ for a line break) and the draft left -->
+<div id=box contenteditable=true style="border:1px solid #888;min-height:4em;font:16px sans-serif"></div>
+<script>
+var box = document.getElementById('box'), sent = [];
+function text() { return box.innerText.replace(/\n+$/, '').replace(/\n/g, '⏎'); }
+function show() { document.title = 'KFCH:' + sent.join('|') + '/' + text(); }
+box.addEventListener('keydown', function (e) {
+  if (e.key == 'Enter' && !e.shiftKey) { e.preventDefault(); sent.push(text()); box.innerHTML = ''; show(); }
+});
+box.addEventListener('input', show);
+box.focus();
+</script>

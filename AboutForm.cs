@@ -22,6 +22,7 @@ class AboutForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = MinimizeBox = false;
         Theme.Apply(this);
+        SnowLayer.Over(this);
 
         // Everything centered, top to bottom: the fish, the name, what it does, the link and updates
         var fish = new FishView { Location = new Point((W - 88) / 2, 24), Size = new Size(88, 88) };

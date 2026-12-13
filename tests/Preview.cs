@@ -266,7 +266,8 @@ static class Preview
         {
             timer.Stop();
             var r = form.Bounds;
-            bool screen = Array.IndexOf(args, "menu") >= 0 || Array.IndexOf(args, "colors") >= 0 || args[0] == "textmenu";
+            bool screen = Array.IndexOf(args, "menu") >= 0 || Array.IndexOf(args, "colors") >= 0 || args[0] == "textmenu" ||
+                          Array.IndexOf(args, "screen") >= 0;   // "screen": as it is on the screen, the snow window too
             using (var bmp = new Bitmap(r.Width, r.Height))
             {
                 using (var g = Graphics.FromImage(bmp))
@@ -277,6 +278,16 @@ static class Preview
                     g.ReleaseHdc(hdc);
                     saved: ;
                 }
+                // The snow is a window of its own, which PrintWindow doesn't take: drawn here as it would be
+                if (!screen && Theme.Skin.Snow && form is SettingsForm | form is AboutForm)
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        var inside = form.RectangleToScreen(form.ClientRectangle);
+                        g.TranslateTransform(inside.X - r.X, inside.Y - r.Y);
+                        var fall = new Snowfall();
+                        fall.Resize(inside.Width, inside.Height);
+                        fall.Draw(g, Theme.Dark);
+                    }
                 bmp.Save(outPath, ImageFormat.Png);
             }
             form.Close();

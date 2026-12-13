@@ -756,6 +756,51 @@ static class UnitTests
         True("and no other layout gets it", LayoutColors.For("UK", true, layouts, chosen) != uk);
         Is("the days: Oct 24", Skin.Halloween.Season(new DateTime(2026, 10, 24)), true);
         Is("the days: Nov 3", Skin.Halloween.Season(new DateTime(2026, 11, 3)), false);
+        // The New Year look: its days run over the turn of the year
+        Is("New Year: Dec 14", Skin.NewYear.Season(new DateTime(2026, 12, 14)), false);
+        Is("New Year: Dec 15", Skin.NewYear.Season(new DateTime(2026, 12, 15)), true);
+        Is("New Year: Jan 14", Skin.NewYear.Season(new DateTime(2027, 1, 14)), true);
+        Is("New Year: Jan 15", Skin.NewYear.Season(new DateTime(2027, 1, 15)), false);
+        Is("New Year comes by itself", Skin.For(0, true, new DateTime(2027, 1, 1), false), Skin.NewYear);
+        Is("declined in December, it stays away in January", Skin.For(0, true, new DateTime(2027, 1, 10), false, new DateTime(2026, 12, 20)), Skin.Classic);
+        Is("but it comes again next winter", Skin.For(0, true, new DateTime(2027, 12, 20), false, new DateTime(2026, 12, 20)), Skin.NewYear);
+        Is("New Year by number", Skin.Find(3), Skin.NewYear);
+        // Picked in Settings on the holiday's days: another look declines the holiday, its own one only lets it back
+        int chosenLook = 2;
+        DateTime declinedOn = DateTime.MinValue;
+        var xmas = new DateTime(2026, 12, 20);
+        Skin.Pick(0, true, xmas, ref chosenLook, ref declinedOn);
+        Is("Classic picked at New Year: chosen", chosenLook, 0);
+        Is("and New Year is gone", Skin.For(chosenLook, true, xmas, false, declinedOn), Skin.Classic);
+        Skin.Pick(3, true, xmas, ref chosenLook, ref declinedOn);
+        Is("New Year picked back: it is there", Skin.For(chosenLook, true, xmas, false, declinedOn), Skin.NewYear);
+        Is("but only until it ends", Skin.For(chosenLook, true, new DateTime(2027, 2, 1), false, declinedOn), Skin.Classic);
+        Skin.Pick(3, false, xmas, ref chosenLook, ref declinedOn);
+        Is("with holiday looks off it is chosen for good", chosenLook, 3);
+        var looks = new SettingsForm { Hotkeys = new Keys[0] };
+        looks.ShowLook(3, 0);
+        Is("the holiday's look is the one shown, not a pick", looks.SkinNumber, looks.ShownSkin);
+        Is("and an export has the look chosen for the year", ((Dictionary<string, int>)typeof(SettingsForm).GetMethod("Values", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(looks, null))["Skin"], 0);
+        for (var day = new DateTime(2026, 1, 1); day.Year == 2026; day = day.AddDays(1))
+            if (Skin.All.Count(k => k.Season != null && k.Season(day)) > 1) True("one holiday at a time: " + day, false);
+        var settings = (Dictionary<string, int>)typeof(SettingsForm).GetMethod("Values", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(new SettingsForm { Hotkeys = new System.Windows.Forms.Keys[0], Snow = false }, null);
+        Is("an export has the snow switch", settings["Snow"], 0);
+        True("and an import takes it", Array.IndexOf(SettingsArchive.Values, "Snow") >= 0);
+        var fall = new Snowfall();
+        fall.Resize(930, 660);
+        int flakes = fall.Count;
+        for (int i = 0; i < 2000; i++) fall.Step(0.033f);
+        using (var snowy = new Bitmap(930, 660))
+        {
+            using (var g = Graphics.FromImage(snowy)) fall.Draw(g, true);
+            int seen = 0;
+            for (int x = 0; x < snowy.Width; x += 2) for (int py = 0; py < snowy.Height; py += 2) if (snowy.GetPixel(x, py).A > 0) seen++;
+            True("the snow keeps falling", seen > 20);
+        }
+        Is("as many flakes as at first", fall.Count, flakes);
+        fall.Resize(200, 100);
+        True("fewer on a small window", fall.Count < flakes);
         True("numbers are unique", Skin.All.Select(k => k.Number).Distinct().Count() == Skin.All.Length);
         var custom = Skin.Make(Color.FromArgb(200, 30, 60), Color.FromArgb(20, 160, 90));
         Is("custom accent", custom.Accent.ToArgb(), Color.FromArgb(200, 30, 60).ToArgb());

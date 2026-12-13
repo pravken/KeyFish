@@ -87,10 +87,26 @@ partial class App
 
     void OnHotkey(int id, bool quick = false)
     {
-        if (busy) return;
+        if (busy)
+        {
+            // Change case pressed again while the last press is at work (Shift held, F3 twice; a slow app): its next step is
+            // owed and follows. Any other hotkey does the same thing once, and Undo twice would take it back
+            bool again = id == HkCase && busyWith == HkCase && SameWindow();
+            if (again) caseOwed = Math.Min(2, caseOwed + 1);
+            watcher.Note(Native.GetForegroundWindow(), "hotkey " + id + (again ? ": again, after the one at work" : ": another is at work"));
+            return;
+        }
         busy = true;
+        busyWith = id;
+        long startedAt = Stopwatch.GetTimestamp();
+        UiWatch.Doing = "hotkey " + id;
         hotkeyWindow = Native.GetForegroundWindow();
         textChanged = false;
+        watcherNote = s => watcher.Note(hotkeyWindow, "hotkey " + id + ": " + s);
+        // Waits counted in milliseconds, not in the 15.6 ms steps of Windows' timer: every pause below rounds up otherwise
+        IDisposable fine = W.Precise();
+        // The previous hotkey's last keys may still be on their way to the app
+        AwaitSettle();
         // The previous hotkey's clipboard back first: Ctrl+Shift+V or the clipboard conversion within that second
         // would read KeyFish's own text instead of the user's
         FlushRestore();
@@ -115,11 +131,22 @@ partial class App
                 // from every app, and Shift+F3 or Ctrl+Shift+Space would otherwise stop working in an excluded editor.
                 // Double Shift or Caps Lock (quick) has no keys of its own to pass on
                 bool pass = here == KeyboardWatcher.HotkeyHere.No && !quick;
-                watcher.Note(hotkeyWindow, "hotkey " + id + ": not here (an excluded app, a password field or no check of the focus)" + (pass ? ", passed on" : ""));
+                watcher.Note(hotkeyWindow, "hotkey " + id + (here == KeyboardWatcher.HotkeyHere.No
+                    ? ": not here (an excluded app or a password field)" : ": no check of the focus in time") + (pass ? ", passed on" : ""));
                 if (pass && Native.WaitModifiersReleased()) PassOn(id);
+                caseOwed = 0;
+                if (here == KeyboardWatcher.HotkeyHere.Unknown && !KeyboardWatcher.IsOwnWindow(hotkeyWindow))
+                    NotApplied(L.T("Сочетание клавиш не выполнено: программа не ответила на проверку поля пароля. Повторите попытку.",
+                                   "The hotkey was not applied: the app did not respond to the password field check. Please try again."));
                 return;
             }
-            if (!Native.WaitModifiersReleased()) { watcher.Note(hotkeyWindow, "hotkey " + id + ": keys still held"); return; }
+            if (!Native.WaitModifiersReleased())
+            {
+                watcher.Note(hotkeyWindow, "hotkey " + id + ": keys still held");
+                NotApplied(L.T("Сочетание клавиш не выполнено: удерживается Shift, Ctrl, Alt или Win. Отпустите клавиши и повторите попытку.",
+                               "The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again."));
+                return;
+            }
             watcher.Note(hotkeyWindow, "hotkey " + id);
             if (id == HkCase) ChangeCase();
             else if (id == HkTranslit) { string lang = TranslitLanguage(); TransformSelection(s => Transliterator.Convert(s, lang)); }
@@ -133,9 +160,31 @@ partial class App
         {
             // A hotkey that failed halfway still gives the user's clipboard back
             if (pendingSave) RestoreClipboard(pendingSaved);
+            fine.Dispose();
             busy = false;
+            UiWatch.Doing = null;
+            if (watcher.Diagnosing && id != HkActions) Latency.Hotkey(startedAt);   // the menu waits for the user's pick
             if (textChanged && playSound) Sounds.Play(Sounds.Hotkey);
         }
+        if (caseOwed > 0)
+        {
+            caseOwed--;
+            if (id != HkCase || !textChanged || !SameWindow()) caseOwed = 0;
+            else { Pump(250); if (!busy) OnHotkey(HkCase); else caseOwed = 0; }   // a slow app pastes the last step first: the next one puts the clipboard back
+        }
+    }
+
+    int busyWith;    // the hotkey at work
+    int caseOwed;    // presses of Change case that came while one was at work
+
+    // A hotkey that did nothing says why, at most once a minute, instead of leaving the user guessing
+    DateTime notAppliedTold;
+
+    void NotApplied(string why)
+    {
+        if ((DateTime.UtcNow - notAppliedTold).Duration() < TimeSpan.FromMinutes(1)) return;
+        notAppliedTold = DateTime.UtcNow;
+        tray.ShowBalloonTip(4000, "KeyFish", why, ToolTipIcon.Info);
     }
 
     // A hotkey changed the text (pasted it, or converted the clipboard): its sound plays
@@ -161,6 +210,16 @@ partial class App
 
     static bool SameWindow() { return Native.GetForegroundWindow() == hotkeyWindow; }
 
+    // Keys sent at the end of a hotkey need a moment in the app before the next hotkey copies: a time not before which
+    // it starts, instead of a wait the user sits through at the end of each one
+    static long settleAt;
+    static void SettleFor(int ms) { settleAt = Stopwatch.GetTimestamp() + ms * Stopwatch.Frequency / 1000; }
+    static void AwaitSettle()
+    {
+        long left = (settleAt - Stopwatch.GetTimestamp()) * 1000 / Stopwatch.Frequency;
+        if (left > 0) Pump((int)Math.Min(left, 1000));
+    }
+
     // Paste through the clipboard. The pause before Ctrl+V is required: without it the app
     // sometimes pastes the old clipboard contents (seen with Shift+Pause)
     static bool Paste(string text)
@@ -177,10 +236,12 @@ partial class App
     void TransformSelection(Func<string, string> transform)
     {
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
         bool selectedHere;
         string text = GetSelectionOrLastWord(out selectedHere);
         bool pasted = false;
-        if (!string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text)) watcherNote("nothing copied");
+        else
         {
             string result = transform(text);
             if (result != text) pasted = Paste(result);
@@ -200,6 +261,7 @@ partial class App
     void PlainSelection()
     {
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
         bool selectedHere;
         string text = GetSelectionOrLastWord(out selectedHere);
         bool pasted = !string.IsNullOrEmpty(text) && Paste(PlainText.Clean(text));
@@ -210,11 +272,13 @@ partial class App
     void ChangeCase()
     {
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
 
         bool selectedHere;
         string text = GetSelectionOrLastWord(out selectedHere);
         bool pasted = false;
-        if (!string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text)) watcherNote("nothing copied");
+        else
         {
             string result = CaseConverter.Next(text);
             // Text without letters of two cases (digits, Hebrew, Chinese) has nothing to change: not pasted, so its
@@ -225,7 +289,7 @@ partial class App
                 // One caret step per character: an emoji is two UTF-16 units, a line break two characters
                 int caretSteps = new System.Globalization.StringInfo(result).LengthInTextElements - CountOf(result, "\r\n");
                 if (caretSteps <= 5000 && SameWindow()) Native.SelectLeft(caretSteps);
-                Pump(50);
+                SettleFor(50);   // the selection takes a moment: the next press waits for it, not this one
             }
         }
 
@@ -247,7 +311,7 @@ partial class App
         string text = CopySelection();
         // Spreadsheet cells, not text being edited: Ctrl+Shift+Left would select more cells, and pasting would put
         // plain values over their formulas
-        if (copiedCells) return null;
+        if (copiedCells || slowWindow) return null;
         if (string.IsNullOrEmpty(text))
         {
             // Nothing is selected, so take the last word before the caret
@@ -255,7 +319,15 @@ partial class App
             Native.Chord(Native.VK_CONTROL, Native.VK_SHIFT, Native.VK_LEFT);
             Pump(30);
             text = CopySelection();
-            selectedHere = !string.IsNullOrEmpty(text) && !copiedCells;
+            // A slow app may answer the first Ctrl+C only now, and the second right after it: the last copy counts
+            if (!string.IsNullOrEmpty(text) && !copiedCells)
+            {
+                string last = null;
+                if (ClipboardSettled()) try { last = Clip.Text(); } catch { }
+                if (last == null || last.Length > 100000) watcherNote("the clipboard keeps changing");
+                text = last == null || last.Length > 100000 ? null : last;
+                selectedHere = true;
+            }
             if (copiedCells) text = null;
         }
         return text;
@@ -288,6 +360,7 @@ partial class App
     {
         IntPtr target = Native.GetForegroundWindow();
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
         if (!SameWindow()) { RestoreClipboard(saved); return; }
         Native.Chord(Native.VK_SHIFT, Native.VK_HOME);
         Pump(30);
@@ -334,6 +407,7 @@ partial class App
         IntPtr target = Native.GetForegroundWindow();
 
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
 
         bool selectedHere, pasted = false;
         string text = GetSelectionOrLastWord(out selectedHere);
@@ -395,6 +469,7 @@ partial class App
         if (here) try { text = Clip.Text(); } catch { }
         if (string.IsNullOrEmpty(text)) { PassOn(HkPastePlain); return; }
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
         Paste(text);
         RestoreClipboard(saved);
     }
@@ -425,9 +500,10 @@ partial class App
     {
         IntPtr target = hotkeyWindow;
         Clip.Saved saved = SaveClipboard();
+        if (saved == null) return;
         bool selectedHere = false;
         string text = CopySelection();
-        if (string.IsNullOrEmpty(text) && SameWindow() && !copiedCells)
+        if (string.IsNullOrEmpty(text) && SameWindow() && !copiedCells && !slowWindow)
         {
             Native.Chord(Native.VK_SHIFT, Native.VK_HOME);
             Pump(30);
@@ -605,23 +681,55 @@ partial class App
     // Ctrl+C copied spreadsheet cells (Excel and the like, outside the editing of a cell), not text
     static bool copiedCells;
 
+    // The window didn't copy and doesn't answer: what is selected in it isn't known, so nothing more is done to it
+    static bool slowWindow;
+
+    static bool Answers(IntPtr window)
+    {
+        IntPtr ignored;
+        return SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 0x2, 100, out ignored) != IntPtr.Zero;   // WM_NULL, SMTO_ABORTIFHUNG
+    }
+
+    // Waits until nothing has been copied for a moment; false if something keeps copying
+    static bool ClipboardSettled()
+    {
+        uint seen = Native.GetClipboardSequenceNumber();
+        for (int i = 0, still = 0; i < 25; i++)
+        {
+            Pump(20);
+            uint now = Native.GetClipboardSequenceNumber();
+            still = now == seen ? still + 1 : 0;
+            seen = now;
+            if (still >= 4) return true;
+        }
+        return false;
+    }
+
     static string CopySelection()
     {
-        copiedCells = false;
+        copiedCells = slowWindow = false;
         if (!SameWindow()) return null;
         uint before = Native.GetClipboardSequenceNumber();
         Native.Chord(Native.VK_CONTROL, (byte)'C');
         for (int i = 0; i < 40; i++)
         {
             Pump(15);
+            // A window that doesn't answer at the end of the wait is slow, not without a selection: it gets two seconds
+            if (i == 39 && Native.GetClipboardSequenceNumber() == before && !Answers(hotkeyWindow))
+            {
+                for (int more = 0; more < 100 && Native.GetClipboardSequenceNumber() == before; more++) Pump(20);
+                if (Native.GetClipboardSequenceNumber() == before) { slowWindow = true; watcherNote("the app didn't copy in time"); return null; }
+            }
             if (Native.GetClipboardSequenceNumber() != before)
             {
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
-                    Pump(20);
+                    Pump(attempt == 0 ? 5 : 20);   // most apps have it all there at once; one emptying the clipboard first is retried
                     try
                     {
-                        if (!Clip.HasText() || IsLineCopy()) return null;
+                        // An app emptying the clipboard first fills it a moment later
+                        if (!Clip.HasText()) continue;
+                        if (IsLineCopy()) return null;
                         // Only whether such a format is there: reading it would have Excel render a whole range
                         if (Clip.Has("Biff12", "Biff8", "XML Spreadsheet")) { copiedCells = true; return null; }
                         string text = Clip.Text();
@@ -664,6 +772,10 @@ partial class App
         return false;
     }
 
+    // A line in the diagnostics log, from the static parts here
+    static Action<string> watcherNote = s => { };
+
+    // Null: another app holds the clipboard and it couldn't be saved
     static Clip.Saved SaveClipboard()
     {
         FlushRestore();   // the previous hotkey's restore first, or its text would be saved as the user's
@@ -676,6 +788,12 @@ partial class App
         {
             try { pendingSaved = Clip.Save(64L * 1024 * 1024); } catch { }
             if (pendingSaved == null) Pump(30);
+        }
+        // Not saved, it could not be given back: the hotkey stops before its Ctrl+C
+        if (pendingSaved == null)
+        {
+            pendingSave = false;
+            watcherNote("the clipboard is held by another app, hotkey not applied");
         }
         return pendingSaved;
     }

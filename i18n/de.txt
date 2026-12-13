@@ -134,6 +134,8 @@ Takes effect after saving.	Wird nach dem Speichern übernommen.
 Light	Hell
 Dark	Dunkel
 {0} is running as administrator. Windows does not allow KeyFish to read or change text in it. To work in it, run KeyFish as administrator.	{0} wird als Administrator ausgeführt. Windows erlaubt KeyFish nicht, Text darin zu lesen oder zu ändern. Um dort zu arbeiten, starten Sie KeyFish als Administrator.
+The hotkey was not applied: the app did not respond to the password field check. Please try again.	Die Tastenkombination wurde nicht ausgeführt: Das Programm hat auf die Prüfung des Kennwortfelds nicht reagiert. Versuchen Sie es erneut.
+The hotkey was not applied: Shift, Ctrl, Alt or Win is being held. Release the keys and try again.	Die Tastenkombination wurde nicht ausgeführt: Umschalt, Strg, Alt oder Win wird gehalten. Lassen Sie die Tasten los und versuchen Sie es erneut.
 This app	Diese App
 Unavailable in an app running as administrator	In einer als Administrator ausgeführten App nicht verfügbar
 The previous KeyFish session ended with an error. Sending a report to the developer is recommended. The report contains only Windows' description of the error and no typed text; it can be reviewed on GitHub before sending.	Die vorherige KeyFish-Sitzung wurde mit einem Fehler beendet. Es wird empfohlen, einen Bericht an den Entwickler zu senden. Der Bericht enthält nur die Fehlerbeschreibung von Windows und keinen getippten Text; vor dem Senden kann er auf GitHub geprüft werden.
@@ -232,6 +234,11 @@ Windows 11	Windows 11
 Halloween	Halloween
 October 24 to November 2	24. Oktober bis 2. November
 Oct 24 – Nov 2	24.10. – 2.11.
+New Year	Neujahr
+December 15 to January 14	15. Dezember bis 14. Januar
+Dec 15 – Jan 14	15.12. – 14.1.
+Snowfall	Schneefall
+Snowflakes in KeyFish windows with the New Year theme.	Schneeflocken in den KeyFish-Fenstern beim Neujahrsdesign.
 Installed	Installiert
 The following hotkeys are in use by another app: {0}.	Die folgenden Tastenkürzel werden von einer anderen App verwendet: {0}.
 The following hotkeys are not allowed and have been turned off: {0}.	Die folgenden Tastenkürzel sind nicht zulässig und wurden deaktiviert: {0}.

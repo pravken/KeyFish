@@ -7,6 +7,7 @@ using System.Threading;
 
 // Opens a test page in a private Edge window, types into its input field and saves the window title,
 // where the page copies the field's value. Usage: BrowserTyper.exe <url> <title marker> <script> <output file>
+// Script: letters, ' ' and ; are keys, '~' a 60 ms pause, '$' Enter, '+' hold Shift, '?' release it
 static class BrowserTyper
 {
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
@@ -46,6 +47,8 @@ static class BrowserTyper
         {
             if (GetForegroundWindow() != w) { SetForegroundWindow(w); Thread.Sleep(200); if (GetForegroundWindow() != w) { File.WriteAllText(outPath, "NOFOCUS"); return; } }
             if (c == '~') { Thread.Sleep(60); continue; }
+            if (c == '+' || c == '?') { keybd_event(0x10, 0, c == '+' ? 0u : 2u, UIntPtr.Zero); Thread.Sleep(60); continue; }
+            if (c == '$') { Key(0x0D); Thread.Sleep(60); continue; }
             Key(c == ' ' ? (byte)0x20 : c == ';' ? (byte)0xBA : (byte)char.ToUpper(c));
             Thread.Sleep(60);
         }
