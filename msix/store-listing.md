@@ -82,9 +82,9 @@ keyboard layout; wrong layout; layout switcher; auto switch layout; transliterat
 
 **What's new in this version**
 
-• Fewer false fixes: units (kB) and runs of punctuation stay as typed
-• A password from a password manager is never put back into the clipboard
-• The interface fits at large sizes and follows the Windows theme
+• New Year theme with snowfall, December 15 to January 14
+• Capital letters typed while a fix is being typed come out right, also in Notepad
+• Change case and other text hotkeys respond faster
 • Bug fixes
 
 **Short description**
@@ -138,9 +138,9 @@ KeyFish бесплатна, исходный код открыт.
 
 **Что нового в этой версии**
 
-• Меньше ложных исправлений: единицы (kB) и ряды знаков препинания остаются как есть
-• Пароль из менеджера паролей не возвращается в буфер обмена
-• Интерфейс помещается при крупном размере и следует теме Windows
+• Новогодняя тема со снегопадом, с 15 декабря по 14 января
+• Заглавные буквы, набранные во время исправления, больше не искажаются, в том числе в Блокноте
+• Смена регистра и другие команды для текста срабатывают быстрее
 • Исправления ошибок
 
 **Краткое описание**
@@ -194,9 +194,9 @@ KeyFish безкоштовна, вихідний код відкритий.
 
 **What's new in this version**
 
-• Менше хибних виправлень: одиниці (kB) і ряди розділових знаків залишаються як є
-• Пароль із менеджера паролів не повертається в буфер обміну
-• Інтерфейс вміщується за великого розміру й стежить за темою Windows
+• Новорічна тема зі снігопадом, з 15 грудня по 14 січня
+• Великі літери, набрані під час виправлення, більше не спотворюються, зокрема в Блокноті
+• Зміна регістру та інші команди для тексту спрацьовують швидше
 • Виправлення помилок
 
 **Short description**
@@ -250,9 +250,9 @@ KeyFish бясплатная, зыходны код адкрыты.
 
 **What's new in this version**
 
-• Менш памылковых выпраўленняў: адзінкі (kB) і шэрагі знакаў прыпынку застаюцца як ёсць
-• Пароль з менеджара пароляў не вяртаецца ў буфер абмену
-• Інтэрфейс змяшчаецца пры буйным памеры і сочыць за тэмай Windows
+• Навагодняя тэма са снегападам, з 15 снежня па 14 студзеня
+• Вялікія літары, набраныя падчас выпраўлення, больш не скажаюцца, у тым ліку ў Нататніку
+• Змена рэгістра і іншыя каманды для тэксту спрацоўваюць хутчэй
 • Выпраўленні памылак
 
 **Short description**
@@ -306,9 +306,9 @@ Tastaturlayout; falsches Layout; Layout wechseln; automatischer Layoutwechsel; T
 
 **What's new in this version**
 
-• Weniger falsche Korrekturen: Einheiten (kB) und Folgen von Satzzeichen bleiben, wie getippt
-• Ein Passwort aus einem Passwort-Manager wird nie in die Zwischenablage zurückgelegt
-• Die Oberfläche passt bei großen Größen und folgt dem Windows-Design
+• Neujahrsdesign mit Schneefall, vom 15. Dezember bis 14. Januar
+• Großbuchstaben, die während einer Korrektur getippt werden, kommen richtig an, auch im Editor
+• Groß-/Kleinschreibung ändern und andere Textbefehle reagieren schneller
 • Fehlerbehebungen
 
 **Short description**
@@ -362,9 +362,9 @@ układ klawiatury; zły układ klawiatury; przełącznik układu; automatyczna z
 
 **What's new in this version**
 
-• Mniej błędnych poprawek: jednostki (kB) i ciągi znaków interpunkcyjnych zostają bez zmian
-• Hasło z menedżera haseł nigdy nie wraca do schowka
-• Interfejs mieści się przy dużych rozmiarach i podąża za motywem Windows
+• Motyw noworoczny z padającym śniegiem, od 15 grudnia do 14 stycznia
+• Wielkie litery wpisane podczas poprawki wychodzą poprawnie, także w Notatniku
+• Zmiana wielkości liter i inne polecenia dla tekstu działają szybciej
 • Poprawki błędów
 
 **Short description**
@@ -418,9 +418,9 @@ KeyFish је бесплатан и отвореног кода.
 
 **What's new in this version**
 
-• Мање погрешних исправки: јединице (kB) и низови знакова интерпункције остају како су откуцани
-• Лозинка из менаџера лозинки се никад не враћа у клипборд
-• Интерфејс стаје при великим величинама и прати тему Windows-а
+• Новогодишња тема са снегом, од 15. децембра до 14. јануара
+• Велика слова откуцана током исправке више се не кваре, ни у Notepad-у
+• Промена величине слова и друге команде за текст реагују брже
 • Исправке грешака
 
 **Short description**
@@ -474,9 +474,9 @@ disposition clavier; mauvaise disposition; changer de disposition; changement au
 
 **What's new in this version**
 
-• Moins de corrections erronées : les unités (kB) et les suites de ponctuation restent telles quelles
-• Un mot de passe venant d’un gestionnaire de mots de passe n’est jamais remis dans le presse-papiers
-• L’interface s’adapte aux grandes tailles et suit le thème de Windows
+• Thème du Nouvel An avec chute de neige, du 15 décembre au 14 janvier
+• Les majuscules tapées pendant une correction sortent correctement, y compris dans le Bloc-notes
+• Le changement de casse et les autres commandes de texte réagissent plus vite
 • Corrections de bugs
 
 **Short description**
@@ -530,9 +530,9 @@ distribución de teclado; distribución incorrecta; cambiar distribución; cambi
 
 **What's new in this version**
 
-• Menos correcciones erróneas: las unidades (kB) y las series de signos de puntuación quedan como se escribieron
-• Una contraseña de un gestor de contraseñas nunca se devuelve al portapapeles
-• La interfaz cabe en tamaños grandes y sigue el tema de Windows
+• Tema de Año Nuevo con nieve, del 15 de diciembre al 14 de enero
+• Las mayúsculas escritas durante una corrección salen bien, también en el Bloc de notas
+• Cambiar mayúsculas y minúsculas y otros comandos de texto responden más rápido
 • Corrección de errores
 
 **Short description**

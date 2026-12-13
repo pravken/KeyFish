@@ -1,3 +1,16 @@
+2.7.0 2026-12-13
+New:
+• New Year theme with snowfall, from December 15 to January 14
+Fixed:
+• Capital letters typed while a fix was being typed could come out wrong, most often in Notepad
+• Change case pressed twice quickly could stop after the first step
+• Enter pressed right after a word could turn into Shift+Enter, or the other way round
+• A hotkey could do nothing in a slow app or while another app held the clipboard
+• The password check process slowly took more memory; it is now restarted while the keyboard is idle
+Improved:
+• Change case and other text hotkeys respond faster
+• A hotkey that could not be applied says why
+
 2.6.4 2026-12-04
 Fixed:
 • Units such as kB or nM and runs of punctuation (....) were changed
