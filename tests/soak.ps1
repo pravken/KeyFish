@@ -37,7 +37,7 @@ public static class SoakGui {
 
 # Settings and lists backed up and restored as in chaos.ps1 (registry through Explorer: a sandboxed shell's writes stay in its sandbox)
 $files = 'replacements.txt', 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'exclusions.txt', 'no-auto-layouts.txt'
-$regNames = 'AutoCorrect', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown', 'QuickKey', 'Hints'
+$regNames = 'AutoCorrect', 'Sound', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown', 'QuickKey', 'Hints'
 $backupDir = Join-Path $PSScriptRoot 'backup-soak'
 $script:calls = 0
 function Real-Reg($lines) {
@@ -103,7 +103,7 @@ $counts = @{ chaos = 0; sentinel = 0; hotkey = 0; hotkeyOk = 0; chat = 0; chatOk
 $debugLog = Join-Path $bin 'debug-log.txt'
 try {
   foreach ($f in $files) { [IO.File]::WriteAllText((Join-Path $bin $f), '', $utf8) }
-  Set-Real ([ordered]@{ AutoCorrect = 1; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1; QuickKey = 1; Hints = 0 })
+  Set-Real ([ordered]@{ AutoCorrect = 1; Sound = 0; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1; QuickKey = 1; Hints = 0 })
   Stop-KeyFish
   Set-Content $debugLog '' -Encoding utf8
   Start-TestKeyFish

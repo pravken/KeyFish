@@ -92,7 +92,7 @@ $utf8 = New-Object Text.UTF8Encoding $false
 
 # --- Settings, backed up as in run-tests.ps1 (a run cut short is undone by the next one) ---------------------------
 $files = 'replacements.txt', 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'exclusions.txt', 'no-auto-layouts.txt'
-$regNames = 'AutoCorrect', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown'
+$regNames = 'AutoCorrect', 'Sound', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown'
 $backupDir = Join-Path $PSScriptRoot 'backup-stress'
 # Registry through reg.exe in a .cmd started by Explorer: a sandboxed shell's own writes would stay in its sandbox
 function Real-Reg($lines) {
@@ -149,7 +149,7 @@ try {
   # Empty lists, not missing ones: without its files next to it the test build would keep its data in %APPDATA%\KeyFish
   foreach ($f in $files) { [IO.File]::WriteAllText((Join-Path $bin $f), '', $utf8) }
   # Typo fixes are applied only if nothing was typed after the word, so they depend on speed by design: off here
-  Set-Real ([ordered]@{ AutoCorrect = 1; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1 })
+  Set-Real ([ordered]@{ AutoCorrect = 1; Sound = 0; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1 })
   Stop-KeyFish
   $debugLog = Join-Path $bin 'debug-log.txt'
   Set-Content $debugLog '' -Encoding utf8   # its presence turns KeyFish's diagnostics on

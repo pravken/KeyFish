@@ -1,10 +1,11 @@
 ﻿# End-to-end typing tests for KeyFish. They press real keys, so don't touch the keyboard or mouse while they run.
 # Your replacements, word lists and settings are backed up to tests\backup first and restored at the end (or on the next run, if this one is cut short).
-# Usage: powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1 [-Only <name pattern>] [-Perf] [-Big]   (-Only 'menu*': those alone, no browser tests)
+# Usage: powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1 [-Only <name pattern>] [-Perf] [-Big] [-Repeat <times>]   (-Only 'menu*': those alone, no browser tests)
 # -Big: the extended set too (about 45 more scenarios: layouts, switching while typing, replacements, typography, hotkeys, the menu)
 # -Perf: KeyFish writes its diagnostics log during the run, a longer text is typed at the end, and the timings of the
 # keyboard hook, the memory and the processor time of both KeyFish processes are shown
-param([string]$Only, [switch]$Perf, [switch]$Big)
+# and, for a scenario that fails, what the log says about it. -Repeat: each scenario that many times, to catch rare failures
+param([string]$Only, [switch]$Perf, [switch]$Big, [int]$Repeat = 1)
 $ErrorActionPreference = 'Stop'
 $userCopy = ''   # the KeyFish to start again at the end, found below
 $root = Split-Path $PSScriptRoot -Parent
@@ -26,7 +27,7 @@ Copy-Item "$PSScriptRoot\pw.html", "$PSScriptRoot\tx.html", "$PSScriptRoot\chat.
 # so a run that was cut short (window closed, power lost) is undone by the next run before it starts.
 # "complete" is written last: without it the copy is unfinished, and the user's own files were never touched
 $files = 'replacements.txt', 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'exclusions.txt', 'no-auto-layouts.txt'
-$regNames = 'Typos', 'StatsTotal', 'UndoCtrlZ', 'QuietFullscreen', 'AutoCorrect', 'QuickKey', 'CorrectionTips', 'Typography', 'Hotkey6', 'IntroShown', 'StatsDays', 'SwitchWhileTyping', 'Hints'
+$regNames = 'Typos', 'StatsTotal', 'UndoCtrlZ', 'QuietFullscreen', 'AutoCorrect', 'QuickKey', 'CorrectionTips', 'Typography', 'Hotkey6', 'IntroShown', 'StatsDays', 'SwitchWhileTyping', 'Hints', 'Sound'
 $backupDir = Join-Path $PSScriptRoot 'backup'
 
 # KeyFish's settings in the registry go through reg.exe in a .cmd started by Explorer: when this script runs inside a
@@ -88,13 +89,27 @@ foreach ($f in 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'no-
 [IO.File]::WriteAllText((Join-Path $data 'exclusions.txt'), "title: KF-off`r`ntitle: KF-hot* = hotkeys`r`n", (New-Object Text.UTF8Encoding $false))
 # QuickKey 1: double Shift; CorrectionTips 2: no first-fix tips over the test windows
 # Hints: a word KeyFish isn't sure of is shown at the caret, and Pause fixes it
-Set-Real ([ordered]@{ Typos = 1; SwitchWhileTyping = 1; UndoCtrlZ = 1; QuietFullscreen = 1; AutoCorrect = 1; QuickKey = 1; Typography = 1; CorrectionTips = 2; Hotkey6 = 196689; IntroShown = 1; Hints = 1 })   # Hotkey6: Ctrl+Shift+Q converts the clipboard
+Set-Real ([ordered]@{ Typos = 1; SwitchWhileTyping = 1; UndoCtrlZ = 1; QuietFullscreen = 1; AutoCorrect = 1; QuickKey = 1; Typography = 1; CorrectionTips = 2; Hotkey6 = 196689; IntroShown = 1; Hints = 1; Sound = 0 })   # Hotkey6: Ctrl+Shift+Q converts the clipboard
 Get-Process KeyFish -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep -Milliseconds 800
 $debugLog = Join-Path $data 'debug-log.txt'
 if ($Perf) { Set-Content $debugLog '' -Encoding utf8 }
 explorer.exe $app; Start-Sleep 5
 
+# Another copy of KeyFish (the Store one starting with Windows, say) closes the tested one, and the rest would test that copy
+function Assert-Tested {
+  $all = @(Get-Process KeyFish -ErrorAction SilentlyContinue | Where-Object Path)
+  if (@($all | Where-Object Path -ne $app)) { throw 'Another copy of KeyFish has started: the run is stopped' }
+  if (-not $all) { throw 'The tested KeyFish is not running: the run is stopped' }
+}
+# Not Start-Process -Wait: that also waits for Edge, when it was this helper that started it, for as long as any Edge window is open
+function Type-InBrowser($page, $marker, $script) {
+  Remove-Item "$bin\out.txt" -ErrorAction SilentlyContinue
+  $p = Start-Process "$bin\BrowserTyper.exe" -ArgumentList "`"$pages/$page.html`" $marker `"$script`" `"$bin\out.txt`"" -PassThru
+  if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'BrowserTyper.exe has hung: the run is stopped' }
+}
+
 try {
+Assert-Tested
 $w = '~' * 30
 # name, script, expected text, extra Typer argument
 $tests = @(
@@ -212,6 +227,36 @@ $bigTests = @(
   @('x: double hyphen',       'one ~~-- ~~two ~~~~',                      'one — two ', ''),
   @('x: hyphen first',        '- ~~one ~~~~',                             '- one ', ''),
   @('x: ellipsis',            'wait... ~~~~',                             'wait… ', ''),
+  # Typos (TypoFixer.cs): two slips, a hand one key aside, the first word of a sentence, and typing that went on before the fix
+  @('t: two slips',           'hello ~~tommorow ~~~~',                    'hello tomorrow ', ''),
+  @('t: hand aside',          'hello ~~gtormf ~~~~',                      'hello friend ', ''),
+  @('t: hand aside, comma',   'hello ~~gtormf, ~~~~',                     'hello friend, ', ''),
+  @('t: Russian',             'ghbdtn ~~gjekxbnm ~~~~',                   'привет получить ', ''),
+  @('t: Russian spelling',    'ghbdtn ~~gjvfuftn ~~~~j,mtrnt ~~~~',       'привет помогает объекте ', ''),
+  @('t: drawn out, stays',    'ghbdtn ~~jjjxtym ~~~~',                    'привет ооочень ', ''),
+  @('t: Russian, learned',    'ghbdtn ~~pltkfnm ~~~~cltcm ~~~~',          'привет сделать здесь ', ''),
+  @('t: missed space',        'ghbdtn ~~ytvj;tn ~~~~',                    'привет не может ', ''),
+  @('t: missed hyphen',       'ghbdtn ~~xnjnj ~~~~',                      'привет что-то ', ''),
+  @('t: missed space, undone', 'ghbdtn ~~ytvj;tn ~~~~|~~~~~~',            'привет неможет ', ''),
+  @('t: layout and typo',     'hello ~~gjekxbnm ~~~~',                    'hello получить ', ''),
+  @('t: layout, typo, typed on', 'hello ~~gjekxbnm bnju ~~~~~~~~',        'hello получить итог ', 'atonce=14'),
+  @('t: Russian, hand aside', 'ghbdtn ~~hjkijgbbg ~~~~',                  'привет программа ', ''),
+  @('t: sentence start',      'hello. ~~^recieve ~~~~',                   'hello. Receive ', ''),
+  @('t: a name stays',        'hello ~~^recieve ~~~~',                    'hello Recieve ', ''),
+  @('t: typed on, a word',    'hello recieve the ~~~~~~~~~~~~',           'hello receive the ', 'atonce=20'),
+  @('t: typed on, half a word', 'hello becuase we should~~~~~~~~~~~~~~~~~~', 'hello because we should', 'atonce=17'),
+  @('t: typed on, Russian',   'ghbdtn ~~~~~~~~gjekxbnm bnju ~~~~~~~~~~~~~~~~', 'привет получить итог ', 'atonce=16'),
+  @('t: fast, a sentence',    'we think becuase they should recieve the adress now ~~~~~~~~~~~~~~~~~~~~', 'we think because they should receive the address now ', 'pace=30'),
+  @('t: very fast',           'we think becuase they should recieve the adress now ~~~~~~~~~~~~~~~~~~~~', 'we think because they should receive the address now ', 'pace=15'),
+  @('t: undone, stays',       'hello ~~seperate ~~~~|~~~~~~seperate ~~~~', 'hello seperate seperate ', ''),
+  # Volume keys have letters' scan codes: they aren't letters of the word
+  @('t: volume in a typo',    'hello ~~rec>ie>ve ~~~~',                   'hello receive ', ''),
+  @('t: volume, layout',      'hello ~~ghb>dtn ~~~~',                     'hello привет ', ''),
+  @('t: volume after a word', 'hello ~~recieve >the ~~~~~~~~',            'hello receive the ', 'atonce=4'),
+  @('t: tech word stays',     'hello ~~mysql ~~~~',                       'hello mysql ', ''),
+  # A fix noticed some keys later, erased and typed again as it was: left alone, and from then on too
+  @('t: erased later, retyped', 'hello ~~garanteed ~~~~it ~~<<<<<<<<<<<<<<~~garanteed ~~~~garanteed ~~~~', 'hello garanteed garanteed ', ''),
+  @('t: Ctrl+Z later, retyped', 'hello ~~accomodate ~~~~i~~%z~~%a~~<~~accomodate ~~~~', 'accomodate ', ''),
   @('x: typo',                'hello ~~becuase ~~~~',                     'hello because ', ''),
   @('x: transliteration',     "hello ~~spasibo~~^|$w",                    'hello спасибо', ''),
   # Hotkeys on selected text
@@ -232,17 +277,21 @@ $bigTests = @(
   @('x: menu transliterate',  ('privet~~%a~~' + $m + '}}}}}$' + $e),      'привет', '')
 )
 if ($Big) { $tests += $bigTests }
+if ($Repeat -gt 1) { $tests = @(foreach ($i in 1..$Repeat) { foreach ($t in $tests) { , $t } }) }
 $pass = 0; $total = 0
 foreach ($t in $tests) {
   if ($Only -and $t[0] -notlike $Only) { continue }
   $total++
+  $logged = if ($Perf) { @(Get-Content $debugLog).Count } else { 0 }
   $noAuto = Join-Path $data 'no-auto-layouts.txt'
   if ($t[3] -eq 'noauto') { [IO.File]::WriteAllText($noAuto, "4190419`r`n"); Start-Sleep -Milliseconds 2500 }   # KeyFish reads it within 2 s
   Start-Process "$bin\Typer.exe" -ArgumentList "`"$bin\out.txt`" `"$($t[1])`" $(if ($t[3] -ne 'noauto') { $t[3] })" -Wait
   if ($t[3] -eq 'noauto') { Remove-Item $noAuto; Start-Sleep -Milliseconds 2500 }
+  Assert-Tested
   $r = Get-Content "$bin\out.txt" -Encoding utf8 -Raw
   $ok = $r -ceq $t[2]; if ($ok) { $pass++ }   # -ceq: the case is part of the result (Hello, HELLO, eSIM)
   "{0} {1,-24} [{2}]" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $t[0], ($r -replace "`r`n", '⏎')
+  if ($Perf -and -not $ok) { Start-Sleep 1; Get-Content $debugLog | Select-Object -Skip $logged | Where-Object { $_ -notmatch '  perf: ' } | ForEach-Object { "       $_" } }
 }
 $pages = "file:///$($bin -replace '\\', '/')"
 # A chat box (chat.html): Enter sends, Shift+Enter is a new line. A fix made at Enter must send, Shift+Enter must not
@@ -254,7 +303,8 @@ foreach ($b in @(@('browser password', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'), @('brow
   if ($Only -and $b[0] -notlike $Only) { continue }
   $total++
   $script = if ($b.Count -gt 4) { $b[4] } else { 'ghbdtn vbh ~~~~' }
-  Start-Process "$bin\BrowserTyper.exe" -ArgumentList "`"$pages/$($b[1]).html`" $($b[2]) `"$script`" `"$bin\out.txt`"" -Wait
+  Type-InBrowser $b[1] $b[2] $script
+  Assert-Tested
   $r = ((Get-Content "$bin\out.txt" -Encoding utf8 -Raw) -replace ' - \[InPrivate\].*', '').Trim()
   $ok = $r -ceq $b[3]; if ($ok) { $pass++ }
   "{0} {1,-24} [{2}]" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $b[0], $r
@@ -270,7 +320,7 @@ if ($Perf) {
   $c0 = Cpu
   Start-Process "$bin\Typer.exe" -ArgumentList "`"$bin\out.txt`" `"$($words * 8)~~~~`"" -Wait
   $c1 = Cpu
-  Start-Process "$bin\BrowserTyper.exe" -ArgumentList "`"$pages/tx.html`" KFTX `"$($words * 8)~~~~`" `"$bin\out.txt`"" -Wait
+  Type-InBrowser 'tx' 'KFTX' "$($words * 8)~~~~"
   $c2 = Cpu
   "text box: KeyFish {0:N0} ms, password check {1:N0} ms of processor" -f ($c1.main - $c0.main), ($c1.guard - $c0.guard)
   "browser:  KeyFish {0:N0} ms, password check {1:N0} ms of processor" -f ($c2.main - $c1.main), ($c2.guard - $c1.guard)

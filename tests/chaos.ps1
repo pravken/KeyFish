@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 
 # Settings and lists backed up and restored as in stress.ps1 (registry through Explorer: a sandboxed shell's writes stay in its sandbox)
 $files = 'replacements.txt', 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'exclusions.txt', 'no-auto-layouts.txt'
-$regNames = 'AutoCorrect', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown', 'QuickKey', 'Hints'
+$regNames = 'AutoCorrect', 'Sound', 'SwitchWhileTyping', 'Typos', 'Typography', 'QuietFullscreen', 'CorrectionTips', 'IntroShown', 'QuickKey', 'Hints'
 $backupDir = Join-Path $PSScriptRoot 'backup-chaos'
 $script:calls = 0
 function Real-Reg($lines) {
@@ -92,7 +92,7 @@ $report = New-Object Collections.Generic.List[string]
 try {
   foreach ($f in $files) { [IO.File]::WriteAllText((Join-Path $bin $f), '', $utf8) }
   # Double Shift on (the rough mode taps Shift), typos and typography off: they depend on timing by design
-  Set-Real ([ordered]@{ AutoCorrect = 1; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1; QuickKey = 1; Hints = 0 })
+  Set-Real ([ordered]@{ AutoCorrect = 1; Sound = 0; SwitchWhileTyping = 1; Typos = 0; Typography = 0; QuietFullscreen = 1; CorrectionTips = 2; IntroShown = 1; QuickKey = 1; Hints = 0 })
   $debugLog = Join-Path $bin 'debug-log.txt'
 
   # 1. The same English typing without and with KeyFish

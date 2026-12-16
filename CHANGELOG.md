@@ -1,3 +1,12 @@
+2.8.0 2026-12-16
+Fixed:
+• Volume and other media keys pressed while typing got in the way of fixes
+• A typo was not fixed if typing went on right after the word (Russian, English)
+Improved:
+• Typo fixing (turned on in Settings) finds more Russian typos and changes right words less often
+• A missed space or hyphen in Russian ("неможет", "чтото"), words typed with a hand one key aside and typos in words typed in the other layout are fixed
+• A fix that was erased and typed again as it was is not repeated
+
 2.7.0 2026-12-13
 New:
 • New Year theme with snowfall, from December 15 to January 14

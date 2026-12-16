@@ -82,10 +82,10 @@ keyboard layout; wrong layout; layout switcher; auto switch layout; transliterat
 
 **What's new in this version**
 
-• New Year theme with snowfall, December 15 to January 14
-• Capital letters typed while a fix is being typed come out right, also in Notepad
-• Change case and other text hotkeys respond faster
-• Bug fixes
+• Typo fixing finds more Russian typos and changes right words less often
+• Missed spaces and hyphens in Russian words are fixed
+• Volume and other media keys no longer get in the way of fixes
+• A fix you erased and typed over is not repeated
 
 **Short description**
 
@@ -138,10 +138,10 @@ KeyFish бесплатна, исходный код открыт.
 
 **Что нового в этой версии**
 
-• Новогодняя тема со снегопадом, с 15 декабря по 14 января
-• Заглавные буквы, набранные во время исправления, больше не искажаются, в том числе в Блокноте
-• Смена регистра и другие команды для текста срабатывают быстрее
-• Исправления ошибок
+• Исправление опечаток находит больше русских опечаток и реже меняет правильные слова
+• Исправляются пропущенные пробелы и дефисы в русских словах
+• Клавиши громкости и другие мультимедийные клавиши больше не сбивают исправления
+• Исправление, стёртое и набранное заново по-своему, не повторяется
 
 **Краткое описание**
 
@@ -194,10 +194,10 @@ KeyFish безкоштовна, вихідний код відкритий.
 
 **What's new in this version**
 
-• Новорічна тема зі снігопадом, з 15 грудня по 14 січня
-• Великі літери, набрані під час виправлення, більше не спотворюються, зокрема в Блокноті
-• Зміна регістру та інші команди для тексту спрацьовують швидше
-• Виправлення помилок
+• Виправлення одруків знаходить більше російських одруків і рідше змінює правильні слова
+• Виправляються пропущені пробіли та дефіси в російських словах
+• Клавіші гучності та інші мультимедійні клавіші більше не заважають виправленням
+• Виправлення, яке ви стерли й набрали по-своєму, не повторюється
 
 **Short description**
 
@@ -250,10 +250,10 @@ KeyFish бясплатная, зыходны код адкрыты.
 
 **What's new in this version**
 
-• Навагодняя тэма са снегападам, з 15 снежня па 14 студзеня
-• Вялікія літары, набраныя падчас выпраўлення, больш не скажаюцца, у тым ліку ў Нататніку
-• Змена рэгістра і іншыя каманды для тэксту спрацоўваюць хутчэй
-• Выпраўленні памылак
+• Выпраўленне памылак друку знаходзіць больш рускіх памылак і радзей змяняе правільныя словы
+• Выпраўляюцца прапушчаныя прабелы і злучкі ў рускіх словах
+• Клавішы гучнасці і іншыя мультымедыйныя клавішы больш не перашкаджаюць выпраўленням
+• Выпраўленне, якое вы сцерлі і набралі па-свойму, не паўтараецца
 
 **Short description**
 
@@ -306,10 +306,10 @@ Tastaturlayout; falsches Layout; Layout wechseln; automatischer Layoutwechsel; T
 
 **What's new in this version**
 
-• Neujahrsdesign mit Schneefall, vom 15. Dezember bis 14. Januar
-• Großbuchstaben, die während einer Korrektur getippt werden, kommen richtig an, auch im Editor
-• Groß-/Kleinschreibung ändern und andere Textbefehle reagieren schneller
-• Fehlerbehebungen
+• Die Tippfehlerkorrektur findet mehr russische Tippfehler und ändert seltener richtige Wörter
+• Fehlende Leerzeichen und Bindestriche in russischen Wörtern werden ergänzt
+• Lautstärke- und andere Medientasten stören Korrekturen nicht mehr
+• Eine gelöschte und überschriebene Korrektur wird nicht wiederholt
 
 **Short description**
 
@@ -362,10 +362,10 @@ układ klawiatury; zły układ klawiatury; przełącznik układu; automatyczna z
 
 **What's new in this version**
 
-• Motyw noworoczny z padającym śniegiem, od 15 grudnia do 14 stycznia
-• Wielkie litery wpisane podczas poprawki wychodzą poprawnie, także w Notatniku
-• Zmiana wielkości liter i inne polecenia dla tekstu działają szybciej
-• Poprawki błędów
+• Poprawianie literówek znajduje więcej rosyjskich literówek i rzadziej zmienia poprawne słowa
+• Uzupełniane są brakujące spacje i łączniki w rosyjskich słowach
+• Klawisze głośności i inne klawisze multimedialne nie przeszkadzają już w poprawkach
+• Poprawka usunięta i wpisana po swojemu nie jest powtarzana
 
 **Short description**
 
@@ -418,10 +418,10 @@ KeyFish је бесплатан и отвореног кода.
 
 **What's new in this version**
 
-• Новогодишња тема са снегом, од 15. децембра до 14. јануара
-• Велика слова откуцана током исправке више се не кваре, ни у Notepad-у
-• Промена величине слова и друге команде за текст реагују брже
-• Исправке грешака
+• Исправљање словних грешака налази више руских грешака и ређе мења исправне речи
+• Исправљају се изостављени размаци и цртице у руским речима
+• Тастери за јачину звука и други мултимедијални тастери више не ометају исправке
+• Исправка коју сте обрисали и откуцали по своме не понавља се
 
 **Short description**
 
@@ -474,10 +474,10 @@ disposition clavier; mauvaise disposition; changer de disposition; changement au
 
 **What's new in this version**
 
-• Thème du Nouvel An avec chute de neige, du 15 décembre au 14 janvier
-• Les majuscules tapées pendant une correction sortent correctement, y compris dans le Bloc-notes
-• Le changement de casse et les autres commandes de texte réagissent plus vite
-• Corrections de bugs
+• La correction des fautes de frappe trouve plus de fautes en russe et modifie moins souvent des mots justes
+• Les espaces et traits d'union oubliés dans les mots russes sont corrigés
+• Les touches de volume et autres touches multimédias ne gênent plus les corrections
+• Une correction effacée et retapée à votre façon n'est pas répétée
 
 **Short description**
 
@@ -530,10 +530,10 @@ distribución de teclado; distribución incorrecta; cambiar distribución; cambi
 
 **What's new in this version**
 
-• Tema de Año Nuevo con nieve, del 15 de diciembre al 14 de enero
-• Las mayúsculas escritas durante una corrección salen bien, también en el Bloc de notas
-• Cambiar mayúsculas y minúsculas y otros comandos de texto responden más rápido
-• Corrección de errores
+• La corrección de erratas encuentra más erratas en ruso y cambia con menos frecuencia palabras correctas
+• Se corrigen los espacios y guiones omitidos en palabras rusas
+• Las teclas de volumen y otras teclas multimedia ya no interfieren con las correcciones
+• Una corrección borrada y reescrita a su manera no se repite
 
 **Short description**
 

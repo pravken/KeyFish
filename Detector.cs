@@ -232,6 +232,76 @@ public class LangModel
         return 0;
     }
 
+    // How frequent all the words that begin with these letters are together
+    public long CountStarting(string start)
+    {
+        int lo = 0, hi = counts.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >> 1;
+            if (Compare(start, mid) > 0) lo = mid + 1; else hi = mid;
+        }
+        long sum = 0;
+        for (; lo < counts.Length && starts[lo + 1] - starts[lo] >= start.Length; lo++)
+        {
+            int k = 0;
+            while (k < start.Length && text[starts[lo] + k] == start[k]) k++;
+            if (k < start.Length) break;
+            sum += counts[lo];
+        }
+        return sum;
+    }
+
+    // The words up to `far` slips away from this one (a letter changed, added, missed, two side by side swapped). A
+    // millisecond or two, so off the keyboard hook
+    public List<string> WithinSlips(string word, int far)
+    {
+        if (masks == null)
+        {
+            var made = new int[counts.Length];
+            for (int i = 0; i < made.Length; i++)
+                for (int k = starts[i]; k < starts[i + 1]; k++) made[i] |= 1 << (text[k] & 31);
+            masks = made;
+        }
+        var found = new List<string>();
+        int n = word.Length, mask = 0;
+        foreach (char c in word) mask |= 1 << (c & 31);
+        var d = new int[n + 1, n + far + 1];
+        for (int i = 0; i < counts.Length; i++)
+        {
+            int s = starts[i], m = starts[i + 1] - s;
+            if (m < 2 || m - n > far || n - m > far) continue;
+            // One slip changes the set of letters by two at most
+            int x = mask ^ masks[i], bits = 0;
+            while (x != 0 && bits <= 2 * far) { x &= x - 1; bits++; }
+            if (bits > 2 * far) continue;
+            for (int a = 0; a <= n; a++) d[a, 0] = a;
+            for (int b = 0; b <= m; b++) d[0, b] = b;
+            int low = 0;
+            for (int a = 1; a <= n && low <= far + 1; a++)
+            {
+                low = a;
+                for (int b = 1; b <= m; b++)
+                {
+                    int v = d[a - 1, b - 1] + (word[a - 1] == text[s + b - 1] ? 0 : 1);
+                    if (d[a - 1, b] + 1 < v) v = d[a - 1, b] + 1;
+                    if (d[a, b - 1] + 1 < v) v = d[a, b - 1] + 1;
+                    if (a > 1 && b > 1 && word[a - 1] == text[s + b - 2] && word[a - 2] == text[s + b - 1] && d[a - 2, b - 2] + 1 < v) v = d[a - 2, b - 2] + 1;
+                    d[a, b] = v;
+                    if (v < low) low = v;
+                }
+            }
+            if (low <= far + 1 && d[n, m] >= 1 && d[n, m] <= far) found.Add(new string(text, s, m));
+        }
+        return found;
+    }
+    int[] masks;   // the letters of each word as bits; made on the first use
+
+    public IEnumerable<string> Words()
+    {
+        for (int i = 0; i < counts.Length; i++) yield return new string(text, starts[i], starts[i + 1] - starts[i]);
+    }
+
     // The words that have the letter c (the Russian words with ё, for the text menu): read from the loaded model, so the
     // word lists aren't unpacked and parsed a second time
     public List<string> WordsWith(char c)
@@ -396,6 +466,12 @@ public static class Detector
     // one (Extra); tests can swap in their own source
     public static Func<string, IEnumerable<string>> Source = lang => Concat(ReadResource(lang + ".txt.gz"), Extra(lang));
     public static Func<string, IEnumerable<string>> Extra = lang => new string[0];
+
+    // The built-in list with the extended dictionary, for typos: KeyFish carries the Russian one
+    public static Func<string, IEnumerable<string>> Wide = lang => Concat(ReadResource(lang + ".txt.gz"), ReadResource(lang + "-more.txt.gz"));
+
+    // What was learned about the typos of a language: TypoModel
+    public static Func<string, IEnumerable<string>> TypoLines = lang => ReadResource(lang + "-model.txt.gz");
 
     static IEnumerable<string> Concat(IEnumerable<string> a, IEnumerable<string> b)
     {

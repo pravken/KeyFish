@@ -97,8 +97,10 @@ The icons are drawn by `tools\make-icon.ps1`. The version lives in `Version.cs`,
 
 ## License
 
-The code is under the [MIT License](LICENSE). The word lists in `data/` and the extended dictionaries are under CC BY-SA 4.0 (see below).
+The code is under the [MIT License](LICENSE). The word lists in `data/` and `typos/` and the extended dictionaries are under CC BY-SA 4.0 (see below).
 
 ## Credits
 
 The frequency dictionaries in `data/` are built from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave; the Belarusian word list comes from the [Belarusian AOSP dictionary](https://codeberg.org/Anibyl/Belarusian-AOSP-dictionary) by Anibyl. Both are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the files in `data/` are distributed under the same terms. `tools/build-dictionaries.ps1` rebuilds them from the sources. The extended dictionaries (Settings → Extended dictionary) are the words of the full FrequencyWords lists seen at least 20 times that `data/` doesn't have; `tools/build-dictionaries.ps1 -Extended` builds them, and `.github/workflows/dictionaries.yml` publishes them as the `dictionaries-N` release, under the same license.
+
+`typos/ru-model.txt.gz`, used to fix Russian typos, has word counts from [Russian Wikipedia](https://ru.wikipedia.org) (text by its contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and was trained on the corrected typos of [ai-forever/spellcheck_benchmark](https://huggingface.co/datasets/ai-forever/spellcheck_benchmark) (MIT). `typos/ru-more.txt.gz` is the extended Russian dictionary. See [tools/typos](tools/typos/README.md).

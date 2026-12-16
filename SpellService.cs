@@ -32,7 +32,34 @@ public class SpellService
         return c;
     }
 
-    // A confident typo fix for a single word, or null.
+    // Right as it is written. British spellings are right too, where Windows has that dictionary. Without a checker for
+    // the language nobody can tell, so any word is
+    public bool IsRight(string word, string lang)
+    {
+        var checker = Get(lang);
+        if (checker == null || Passes(checker, word)) return true;
+        var other = lang == "en-US" ? Get("en-GB") : null;
+        return other != null && Passes(other, word);
+    }
+
+    static bool Passes(ISpellChecker checker, string word)
+    {
+        ISpellingError error;
+        return checker.Check(word).Next(out error) != 0 || error == null;
+    }
+
+    public List<string> Suggestions(string word, string lang)
+    {
+        var list = new List<string>();
+        var checker = Get(lang);
+        if (checker == null) return list;
+        IEnumString suggestions = checker.Suggest(word);
+        var buf = new string[1];
+        while (list.Count < 10 && suggestions.Next(1, buf, IntPtr.Zero) == 0) list.Add(buf[0]);
+        return list;
+    }
+
+    // A confident typo fix for a single word, or null: the rule for languages TypoFixer doesn't know.
     // frequency is the word's count in our dictionary (to choose between similar suggestions)
     public string Fix(string word, string lang, Func<string, long> frequency)
     {

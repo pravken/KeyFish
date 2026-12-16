@@ -97,8 +97,10 @@ build.bat
 
 ## Лицензия
 
-Код — под [лицензией MIT](LICENSE). Списки слов в `data/` и расширенные словари — под CC BY-SA 4.0 (см. ниже).
+Код — под [лицензией MIT](LICENSE). Списки слов в `data/` и `typos/` и расширенные словари — под CC BY-SA 4.0 (см. ниже).
 
 ## Благодарности
 
 Частотные словари в `data/` построены на основе [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (Hermit Dave), белорусский список слов — из [Belarusian AOSP dictionary](https://codeberg.org/Anibyl/Belarusian-AOSP-dictionary) (Anibyl). Оба под лицензией [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), файлы в `data/` распространяются на тех же условиях. `tools/build-dictionaries.ps1` пересобирает их из источников. Расширенные словари (Настройки → Расширенный словарь) — это слова из полных списков FrequencyWords, встретившиеся не меньше 20 раз, которых нет в `data/`; их собирает `tools/build-dictionaries.ps1 -Extended`, а `.github/workflows/dictionaries.yml` публикует как релиз `dictionaries-N` на тех же условиях лицензии.
+
+Файл `typos/ru-model.txt.gz`, по которому исправляются русские опечатки, содержит частоты слов из [русской Википедии](https://ru.wikipedia.org) (авторы — её участники, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) и обучен на исправленных опечатках из [ai-forever/spellcheck_benchmark](https://huggingface.co/datasets/ai-forever/spellcheck_benchmark) (MIT). `typos/ru-more.txt.gz` — расширенный русский словарь. Подробнее: [tools/typos](tools/typos/README.md).

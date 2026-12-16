@@ -38,6 +38,7 @@ static class UnitTests
         Run("CaseConverter", () => CaseTests());
         Run("Same alphabet", () => SameScriptTests());
         Run("Greek", () => GreekTests());
+        if (File.Exists(Path.Combine(data, "..", "typos", "ru-model.txt.gz"))) Run("Typos", () => Typos(data));
         Run("Words and lists", () => WordTests());
         Run("Hotkeys", () => HotkeyTests());
         Run("Settings archive", () => ArchiveTests());
@@ -338,6 +339,52 @@ static class UnitTests
         True("a Russian word stays", !Detector.ShouldConvertSameScript("мы", "мі", ru, uk, null) && !Detector.ShouldConvertSameScript("дым", "дим", ru, uk, null));
         True("a letter key read as a mark isn't a mark", !Detector.ShouldConvertSameScript("esperem", "espere;", en, fr, null));
         True("a typo of the typed language stays a typo", !Detector.ShouldConvertSameScript("helo", "helo", en, de, null));
+        var near = ru.WithinSlips("превет", 1);
+        True("words within a slip", near.Contains("привет") && !near.Contains("превет") && !near.Contains("приветы"));
+        var two = en.WithinSlips("freind", 2);
+        True("words within two slips", two.Contains("friend") && two.Contains("friends") && !two.Contains("friendly"));
+        True("how frequent the words with a beginning are", ru.CountStarting("привет") >= ru.Count("привет") + ru.Count("приветствие") && ru.CountStarting("привет") < ru.CountStarting("прив") && ru.CountStarting("ъъъ") == 0);
+    }
+
+    // The part of the typo fix that doesn't ask Windows, so it runs where there is no Russian spell checker too
+    static void Typos(string data)
+    {
+        Detector.TypoLines = l => Unpack(Path.Combine(data, "..", "typos", l + "-model.txt.gz"));
+        var model = new TypoModel(Detector.TypoLines("ru"));
+        Is("a missed space", model.SpaceIn("неможет"), 2);
+        Is("a missed space after a longer word", model.SpaceIn("потомучто"), 6);
+        Is("one word is one word", model.SpaceIn("написанна"), 0);
+        Is("not in the table at all", model.SpaceIn("ъъъ"), 0);
+        True("how often words are met", model.Met("который") > model.Met("которого") / 100 && model.Met("который") > 1000 && model.Met("каторый") == 0);
+        True("a word before the first and after the last", model.Met("а") > 0 && model.Met("яяяяяя") == 0);
+        var letters = new LetterModel(Detector.Load("ru"));
+        double worst, odd;
+        True("a run of letters no word has", letters.Of("првиет", out odd) < letters.Of("привет", out worst) && odd < worst);
+        bool refused = false;
+        try { new TypoModel(new[] { "features score lead", "threshold 1" }); } catch (FormatException) { refused = true; }
+        True("a model of another version is refused", refused);
+
+        // Where Windows has both spell checkers: one language after the other, as people type. The Russian model must
+        // stay with Russian words once it is loaded
+        var spell = new SpellService();
+        if (!Directory.Exists(Path.Combine("tests", "layouts")) || spell.IsRight("превет", "ru-RU") || spell.IsRight("recieve", "en-US")) { Console.WriteLine("Typos in turns: skipped, no spell checker"); return; }
+        Detector.Wide = l => { var all = new List<string>(Detector.Source(l)); all.AddRange(Unpack(Path.Combine(data, "..", "typos", l + "-more.txt.gz"))); return all; };
+        LangModel ru = Detector.Load("ru"), en = Detector.Load("en");
+        LayoutTable ruKeys = LayoutTable.FromKlc(Path.Combine("tests", "layouts", "kbdru.klc"), "ru"), us = LayoutTable.FromKlc(Path.Combine("tests", "layouts", "kbdus.klc"), "en");
+        var fixer = new TypoFixer(spell);
+        foreach (string when in new[] { "first", "after Russian" })
+        {
+            foreach (var pair in new[] { "recieve receive", "adress address", "tommorow tomorrow", "seperate separate", "garanteed guaranteed", "becuase because" })
+                Is("English typo, " + when, fixer.Fix(pair.Split(' ')[0], "en-US", en, us), pair.Split(' ')[1]);
+            Is("Russian typo, " + when, fixer.Fix("поулчить", "ru-RU", ru, ruKeys), "получить");
+            Is("Russian missed space, " + when, fixer.Fix("неможет", "ru-RU", ru, ruKeys), "не может");
+        }
+    }
+
+    static IEnumerable<string> Unpack(string file)
+    {
+        using (var r = new StreamReader(new System.IO.Compression.GZipStream(File.OpenRead(file), System.IO.Compression.CompressionMode.Decompress), Encoding.UTF8))
+            for (string line; (line = r.ReadLine()) != null; ) yield return line;
     }
 
     // Greek: an English user's other alphabet in Cyprus and Greece

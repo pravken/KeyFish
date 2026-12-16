@@ -58,5 +58,8 @@ static class BrowserTyper
         {
             keybd_event(0x11, 0, 0, UIntPtr.Zero); Key((byte)'W'); keybd_event(0x11, 0, 2, UIntPtr.Zero); // close the tab
         }
+        // Not closed by the keys (another window was in front, or Edge ignored them): ask the window itself
+        for (int i = 0; i < 12 && Find(marker) == w; i++) Thread.Sleep(250);
+        if (Find(marker) == w) PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
     }
 }
