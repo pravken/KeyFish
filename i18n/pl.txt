@@ -314,3 +314,17 @@ The downloaded file's signature could not be verified — update cancelled.	Nie 
 The new version could not be started. The previous version of KeyFish has been restored.	Nie udało się uruchomić nowej wersji. Przywrócono poprzednią wersję KeyFish.
 Suggest fixes	Podpowiadaj poprawki
 When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it.	Gdy KeyFish nie ma pewności, że słowo wpisano w niewłaściwym układzie, słowo pozostaje bez zmian, a przy kursorze wyświetla się jego wersja w drugim układzie. Klawisz poprawiania układu zastępuje słowo tą wersją.
+Open settings	Otwórz ustawienia
+Windows spell checking is not installed: {0}	Sprawdzanie pisowni Windows nie jest zainstalowane: {0}
+Typos are fixed by the built-in word lists, so fewer of them are.	Literówki są poprawiane według wbudowanych list słów, dlatego rzadziej.
+Typos in this language are not fixed.	Literówki w tym języku nie są poprawiane.
+To install it: Windows settings → the language → Language options → Basic typing.	Instalacja: ustawienia Windows → język → Opcje językowe → Podstawowe pisanie.
+typo: no certain fix	literówka: brak jednoznacznej poprawki
+typo: a word ended with Enter is not fixed	literówka: po klawiszu Enter słowo nie jest poprawiane
+typo: the word has a capital letter	literówka: słowo zawiera wielką literę
+typo: the window, field or caret position changed	literówka: zmieniło się okno, pole lub położenie kursora
+typo: typing went on before the fix	literówka: pisanie trwało dalej przed poprawką
+Windows has no spell checking for this language	Windows nie ma sprawdzania pisowni dla tego języka
+Word variants on a click	Warianty słowa po kliknięciu
+A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields.	Kliknięcie słowa z błędem pokazuje nad nim do trzech wariantów; kliknięcie wariantu zastępuje słowo. Ponowne kliknięcie poprawnego słowa pokazuje podobne słowa, a słowa poprawionego przez KeyFish — to, co wpisano. Klawisz poprawiania układu po takim słowie zastępuje je wariantem. Słowo jest odczytywane tylko po kliknięciu i nie jest zapisywane; nie działa w polach hasła.
+Don't correct	Nie poprawiaj

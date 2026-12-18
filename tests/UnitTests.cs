@@ -364,21 +364,71 @@ static class UnitTests
         try { new TypoModel(new[] { "features score lead", "threshold 1" }); } catch (FormatException) { refused = true; }
         True("a model of another version is refused", refused);
 
-        // Where Windows has both spell checkers: one language after the other, as people type. The Russian model must
-        // stay with Russian words once it is loaded
+        // Where the bar is drawn: no word lists needed
+        foreach (float scale in new[] { 1f, 1.5f, 2f })
+        {
+            var look = BarLook.Draw(new[] { "привет", "пример", "привета" }, "Не исправлять", -1, System.Drawing.Color.White, scale);
+            var area = new System.Drawing.Rectangle(0, 0, 1920, 1040);
+            var mid = new System.Drawing.Rectangle(500, 500, 60, 20);
+            var at = look.Place(mid, area, scale);
+            True("the bar above the word, x" + scale, at.Y + look.Picture.Height - look.Shadow <= mid.Top);
+            var top = new System.Drawing.Rectangle(500, 2, 60, 20);
+            True("the bar below a word at the top of the screen, x" + scale, look.Place(top, area, scale).Y + look.Shadow >= top.Bottom);
+            var edge = new System.Drawing.Rectangle(1900, 500, 18, 20);
+            var e = look.Place(edge, area, scale);
+            True("the bar stays on the screen at its right edge, x" + scale, e.X + look.Picture.Width - look.Shadow <= area.Right && e.X + look.Shadow >= area.Left);
+            True("four cells, the extra one narrower than the words", look.Cells.Length == 4 && look.Cells[3].Width < look.Cells[0].Width * 2);
+        }
+
         var spell = new SpellService();
-        if (!Directory.Exists(Path.Combine("tests", "layouts")) || spell.IsRight("превет", "ru-RU") || spell.IsRight("recieve", "en-US")) { Console.WriteLine("Typos in turns: skipped, no spell checker"); return; }
+        if (!Directory.Exists(Path.Combine("tests", "layouts"))) { Console.WriteLine("Typos: skipped, no tests\\layouts"); return; }
+        // The checks that need Windows' own spell checkers run only where it has both; the built-in lists' always
+        bool spellers = !spell.IsRight("превет", "ru-RU") && !spell.IsRight("recieve", "en-US");
+        if (!spellers) Console.WriteLine("Typos in turns and the bar: skipped, no spell checker; the built-in lists are checked");
         Detector.Wide = l => { var all = new List<string>(Detector.Source(l)); all.AddRange(Unpack(Path.Combine(data, "..", "typos", l + "-more.txt.gz"))); return all; };
         LangModel ru = Detector.Load("ru"), en = Detector.Load("en");
         LayoutTable ruKeys = LayoutTable.FromKlc(Path.Combine("tests", "layouts", "kbdru.klc"), "ru"), us = LayoutTable.FromKlc(Path.Combine("tests", "layouts", "kbdus.klc"), "en");
         var fixer = new TypoFixer(spell);
-        foreach (string when in new[] { "first", "after Russian" })
+        // Where Windows has both spell checkers: one language after the other, as people type. The Russian model must
+        // stay with Russian words once it is loaded
+        if (spellers)
         {
-            foreach (var pair in new[] { "recieve receive", "adress address", "tommorow tomorrow", "seperate separate", "garanteed guaranteed", "becuase because" })
-                Is("English typo, " + when, fixer.Fix(pair.Split(' ')[0], "en-US", en, us), pair.Split(' ')[1]);
-            Is("Russian typo, " + when, fixer.Fix("поулчить", "ru-RU", ru, ruKeys), "получить");
-            Is("Russian missed space, " + when, fixer.Fix("неможет", "ru-RU", ru, ruKeys), "не может");
+            foreach (string when in new[] { "first", "after Russian" })
+            {
+                foreach (var pair in new[] { "recieve receive", "adress address", "tommorow tomorrow", "seperate separate", "garanteed guaranteed", "becuase because" })
+                    Is("English typo, " + when, fixer.Fix(pair.Split(' ')[0], "en-US", en, us), pair.Split(' ')[1]);
+                Is("Russian typo, " + when, fixer.Fix("поулчить", "ru-RU", ru, ruKeys), "получить");
+                Is("Russian missed space, " + when, fixer.Fix("неможет", "ru-RU", ru, ruKeys), "не может");
+            }
+
+            Is("one slip from a common word", fixer.Fix("проивет", "ru-RU", ru, ruKeys), "привет");
         }
+
+        // Without Windows' spell checker the built-in lists do, more carefully
+        var alone = new TypoFixer(spell) { WithoutWindows = true };
+        foreach (var pair in new[] { "плвмя пламя", "превет привет", "сегодгя сегодня", "неможет не может", "чтото что-то" })
+            Is("Russian typo without Windows", alone.Fix(pair.Substring(0, pair.IndexOf(' ')), "ru-RU", ru, ruKeys), pair.Substring(pair.IndexOf(' ') + 1));
+        foreach (var pair in new[] { "recieve receive", "becuase because", "wrold world" })
+            Is("English typo without Windows", alone.Fix(pair.Split(' ')[0], "en-US", en, us), pair.Split(' ')[1]);
+        foreach (string right in "пламя переживать кто-то квартира".Split(' ')) Is("right Russian word without Windows", alone.Fix(right, "ru-RU", ru, ruKeys), null);
+        foreach (string right in "permissions configurations restarting directories customize uninstalled".Split(' ')) Is("right English word without Windows", alone.Fix(right, "en-US", en, us), null);
+        True("without Windows it is known which words are right", alone.Right("пламя", "ru-RU", ru) && !alone.Right("плвмя", "ru-RU", ru) && alone.Right("configurations", "en-US", en) && !alone.Right("recieve", "en-US", en));
+
+        if (!spellers) return;
+        // The bar with variants (ClickBar.cs)
+        var never = new HashSet<string> { "превед" };
+        var chooser = new WordChooser(spell, fixer, () => new[] { ruKeys, us }) { Ignored = never.Contains };
+        bool isRight;
+        var offered = chooser.For("превет", false, 3, out isRight);
+        True("the bar: the meant word first, at most three", !isRight && offered.Count > 0 && offered.Count <= 3 && offered[0] == "привет");
+        offered = chooser.For("Превет", false, 3, out isRight);
+        True("the bar keeps a capital", offered.Count > 0 && offered[0] == "Привет");
+        True("the bar: nothing for a right word", chooser.For("привет", false, 3, out isRight).Count == 0 && isRight);
+        offered = chooser.For("мечтают", true, 3, out isRight);
+        True("the bar: a second click on a right word offers others", isRight && offered.Count > 0 && !offered.Contains("мечтают"));
+        True("the bar: nothing for a word in Never correct", chooser.For("превед", false, 3, out isRight).Count == 0);
+        True("the bar: the other layout first", chooser.For("ghbdtn", false, 3, out isRight).Count > 0 && chooser.For("ghbdtn", false, 3, out isRight)[0] == "привет");
+        True("the bar: nothing for a word with a hyphen (not half of it)", chooser.For("по-руски", false, 3, out isRight).Count == 0);
     }
 
     static IEnumerable<string> Unpack(string file)

@@ -98,6 +98,7 @@ partial class App
         }
         busy = true;
         busyWith = id;
+        watcher.HotkeyKeys = true;
         long startedAt = Stopwatch.GetTimestamp();
         UiWatch.Doing = "hotkey " + id;
         hotkeyWindow = Native.GetForegroundWindow();
@@ -105,13 +106,16 @@ partial class App
         watcherNote = s => watcher.Note(hotkeyWindow, "hotkey " + id + ": " + s);
         // Waits counted in milliseconds, not in the 15.6 ms steps of Windows' timer: every pause below rounds up otherwise
         IDisposable fine = W.Precise();
-        // The previous hotkey's last keys may still be on their way to the app
-        AwaitSettle();
-        // The previous hotkey's clipboard back first: Ctrl+Shift+V or the clipboard conversion within that second
-        // would read KeyFish's own text instead of the user's
-        FlushRestore();
+        // Shift, Ctrl, Alt and Win let go of: waited for once per hotkey (up to 3 s), not once per step
+        int released = -1;
+        Func<bool> keysUp = () => { if (released < 0) released = Native.WaitModifiersReleased() ? 1 : 0; return released == 1; };
         try
         {
+            // The previous hotkey's last keys may still be on their way to the app
+            AwaitSettle();
+            // The previous hotkey's clipboard back first: Ctrl+Shift+V or the clipboard conversion within that second
+            // would read KeyFish's own text instead of the user's
+            FlushRestore();
             // The clipboard is converted in place: nothing is copied from or typed into the window, so it works anywhere
             if (id == HkClipboard) { ConvertClipboard(); return; }
             if (id == HkPause) { TogglePause(true); return; }
@@ -120,10 +124,10 @@ partial class App
             // A hint at the caret is taken first: it is about the word just typed
             // With a fresh check of the focus, as for every hotkey that types: the field may have changed since the hint
             // and with the hotkey's own keys let go of: Alt held (a hotkey set to Alt+Pause) would make the Backspaces Undo
-            if ((id == HkLayout || id == HkLayoutAlt) && watcher.HasHint && watcher.HotkeyAllowed(hotkeyWindow) && Native.WaitModifiersReleased() &&
+            if ((id == HkLayout || id == HkLayoutAlt) && watcher.HasHint && watcher.HotkeyAllowed(hotkeyWindow) && keysUp() &&
                 watcher.AcceptHint()) return;
             // With the hotkey's own keys let go of too: Ctrl or Alt held would turn the Backspaces of the undo into others
-            if (id == HkLayout && Native.WaitModifiersReleased() && watcher.Undo()) { watcher.Note(hotkeyWindow, "hotkey " + id + ": the last fix taken back"); return; }
+            if (id == HkLayout && keysUp() && watcher.Undo()) { watcher.Note(hotkeyWindow, "hotkey " + id + ": the last fix taken back"); return; }
             var here = watcher.HotkeyVerdict(hotkeyWindow);
             if (here != KeyboardWatcher.HotkeyHere.Yes)
             {
@@ -133,14 +137,14 @@ partial class App
                 bool pass = here == KeyboardWatcher.HotkeyHere.No && !quick;
                 watcher.Note(hotkeyWindow, "hotkey " + id + (here == KeyboardWatcher.HotkeyHere.No
                     ? ": not here (an excluded app or a password field)" : ": no check of the focus in time") + (pass ? ", passed on" : ""));
-                if (pass && Native.WaitModifiersReleased()) PassOn(id);
+                if (pass && keysUp()) PassOn(id);
                 caseOwed = 0;
                 if (here == KeyboardWatcher.HotkeyHere.Unknown && !KeyboardWatcher.IsOwnWindow(hotkeyWindow))
                     NotApplied(L.T("Сочетание клавиш не выполнено: программа не ответила на проверку поля пароля. Повторите попытку.",
                                    "The hotkey was not applied: the app did not respond to the password field check. Please try again."));
                 return;
             }
-            if (!Native.WaitModifiersReleased())
+            if (!keysUp())
             {
                 watcher.Note(hotkeyWindow, "hotkey " + id + ": keys still held");
                 NotApplied(L.T("Сочетание клавиш не выполнено: удерживается Shift, Ctrl, Alt или Win. Отпустите клавиши и повторите попытку.",
@@ -162,6 +166,7 @@ partial class App
             if (pendingSave) RestoreClipboard(pendingSaved);
             fine.Dispose();
             busy = false;
+            watcher.HotkeyKeys = false;
             UiWatch.Doing = null;
             if (watcher.Diagnosing && id != HkActions) Latency.Hotkey(startedAt);   // the menu waits for the user's pick
             if (textChanged && playSound) Sounds.Play(Sounds.Hotkey);
@@ -170,7 +175,7 @@ partial class App
         {
             caseOwed--;
             if (id != HkCase || !textChanged || !SameWindow()) caseOwed = 0;
-            else { Pump(250); if (!busy) OnHotkey(HkCase); else caseOwed = 0; }   // a slow app pastes the last step first: the next one puts the clipboard back
+            else { Pump(250); if (!busy && SameWindow()) OnHotkey(HkCase); else caseOwed = 0; }   // the window may have changed meanwhile   // a slow app pastes the last step first: the next one puts the clipboard back
         }
     }
 
@@ -304,11 +309,11 @@ partial class App
         return n;
     }
 
-    // selectedHere: KeyFish selected the word itself
-    static string GetSelectionOrLastWord(out bool selectedHere)
+    // selectedHere: KeyFish selected the word itself. whole: the word the caret is in, not only its part before the caret
+    static string GetSelectionOrLastWord(out bool selectedHere, bool whole = false, bool nothingSelected = false)
     {
-        selectedHere = false;
-        string text = CopySelection();
+        selectedHere = copiedCells = slowWindow = false;
+        string text = nothingSelected ? null : CopySelection();
         // Spreadsheet cells, not text being edited: Ctrl+Shift+Left would select more cells, and pasting would put
         // plain values over their formulas
         if (copiedCells || slowWindow) return null;
@@ -316,7 +321,14 @@ partial class App
         {
             // Nothing is selected, so take the last word before the caret
             if (!SameWindow()) return null;
-            Native.Chord(Native.VK_CONTROL, Native.VK_SHIFT, Native.VK_LEFT);
+            if (whole)
+            {
+                // The caret may be anywhere in the word, its first letter included: to the next word, back, and over it
+                Native.Chord(Native.VK_CONTROL, Native.VK_RIGHT);
+                Native.Chord(Native.VK_CONTROL, Native.VK_LEFT);
+                Native.Chord(Native.VK_CONTROL, Native.VK_SHIFT, Native.VK_RIGHT);
+            }
+            else Native.Chord(Native.VK_CONTROL, Native.VK_SHIFT, Native.VK_LEFT);
             Pump(30);
             text = CopySelection();
             // A slow app may answer the first Ctrl+C only now, and the second right after it: the last copy counts
@@ -410,7 +422,14 @@ partial class App
         if (saved == null) return;
 
         bool selectedHere, pasted = false;
-        string text = GetSelectionOrLastWord(out selectedHere);
+        // With word choices on, Pause on a word that is no word in any layout goes through the words that may have been meant
+        string text = choices.On ? GetSelectionOrLastWord(out selectedHere, watcher.ClickedLast, watcher.NoSelection) : GetSelectionOrLastWord(out selectedHere);
+        if (choices.On && selectedHere && !string.IsNullOrEmpty(text) && WordStep(text, target, out pasted))
+        {
+            LetGo(selectedHere, pasted);
+            RestoreClipboard(saved);
+            return;
+        }
         if (!string.IsNullOrEmpty(text))
         {
             LayoutTable layout, source;
@@ -433,6 +452,8 @@ partial class App
             if (result != null && (pasted = Paste(result)))
             {
                 W.SwitchLayout(target, layout.Hkl);
+                watcher.ClickedLast = false;
+                watcher.NoSelection = selectedHere;   // a longer selection of the user's isn't found again by its last word
                 if (c == null) cycle = new LayoutCycle { Hwnd = target, Source = source, Original = text };
                 cycle.Result = result;
                 cycle.At = Environment.TickCount;
@@ -447,6 +468,99 @@ partial class App
         LetGo(selectedHere, pasted);
         RestoreClipboard(saved);
         watcher.Note(hotkeyWindow, "front: " + W.ClassName(Native.GetForegroundWindow()) + " / was " + W.ClassName(target) + "; layout hotkey: " + (string.IsNullOrEmpty(text) ? (copiedCells ? "spreadsheet cells, left alone" : "nothing copied") : pasted ? "converted" : "not converted"));
+    }
+
+    // Pause on a word, again and again: what the user may have meant by it, one after another, round to the word as it was
+    class WordRing
+    {
+        public IntPtr Hwnd;
+        public LayoutTable Source;
+        public readonly List<string> Items = new List<string>();
+        public readonly List<LayoutTable> Layouts = new List<LayoutTable>();   // the layout of each; null: the word's own
+        public string Original;
+        public int Step, At;
+        public bool Learned;
+        public void Add(string item, LayoutTable layout) { Items.Add(item); Layouts.Add(layout); }
+    }
+
+    WordRing ring;
+    LayoutBadge nextBadge;
+
+    // False: nothing here but the layout to change, and the usual way does that
+    bool WordStep(string text, IntPtr target, out bool pasted)
+    {
+        pasted = false;
+        var r = ring;
+        if (r != null && r.Hwnd == target && Environment.TickCount - r.At < 15000 && text.Trim() == r.Items[r.Step].Trim()) r.Step = (r.Step + 1) % r.Items.Count;
+        else
+        {
+            ring = null;
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"^(\P{L}*)(\p{L}{3,40})(\P{L}*)$");
+            if (!m.Success) return false;
+            string word = m.Groups[2].Value;
+            List<string> similar = null;
+            bool right = true;
+            var done = new ManualResetEvent(false);
+            // Windows' spell checker, off the window thread
+            ThreadPool.QueueUserWorkItem(_ => { try { bool ok; var found = watcher.Similar(word, out ok); right = ok; similar = found; } catch { } done.Set(); });
+            for (int i = 0; i < 150 && !done.WaitOne(0); i++) Pump(10);
+            if (similar == null || similar.Count == 0) return false;
+            r = new WordRing { Hwnd = target, Original = text };
+            LayoutTable layout, source;
+            string other = watcher.ConvertText(text, target, out layout, out source);
+            r.Source = source;
+            string core = other == null ? null : Detector.Core(other.Trim(), layout.Lang);
+            var model = other == null ? null : Detector.Loaded(layout.Lang);
+            bool otherIsWord = !string.IsNullOrEmpty(core) && model != null && model.Count(core) > 0;
+            Action layouts = () =>
+            {
+                if (other == null) return;
+                r.Add(other, layout);
+                foreach (var t in watcher.AllLayouts)
+                {
+                    if (t.Hkl == layout.Hkl || t.Hkl == source.Hkl) continue;
+                    string s = KeyboardWatcher.Retype(text, source, t);
+                    if (!r.Items.Contains(s) && s != text) r.Add(s, t);
+                }
+            };
+            Action words = () => { foreach (string s in similar) r.Add(m.Groups[1].Value + s + m.Groups[3].Value, null); };
+            // A right word, or one that another layout makes right: the layout comes first, as it always did
+            // With no other layout to offer (one alphabet installed), the words come first rather than the word as it is
+            if (right || otherIsWord) { layouts(); if (r.Items.Count > 0) r.Add(text, null); words(); r.Add(text, null); }
+            else { words(); layouts(); r.Add(text, null); }
+        }
+        string now = r.Items[r.Step];
+        var to = r.Layouts[r.Step];
+        if (now == text || !(pasted = Paste(now))) { ring = null; return true; }
+        // The caret is now right after what was put in, the space after the word included: the next press takes it from there
+        watcher.ClickedLast = false;
+        watcher.NoSelection = true;
+        r.At = Environment.TickCount;
+        ring = r;
+        cycle = null;
+        if (to != null) { W.SwitchLayout(target, to.Hkl); watcher.Learn(r.Original, now, to.Lang); r.Learned = true; }
+        else
+        {
+            if (r.Source != null && W.LayoutHkl(target) != r.Source.Hkl) W.SwitchLayout(target, r.Source.Hkl);
+            if (r.Learned) { watcher.Unlearn(r.Original); r.Learned = false; }
+        }
+        // The bar shows what the next presses would give, in that order, for a click; where the app doesn't give its text,
+        // a badge says what the next press gives
+        var others = new List<string>();
+        for (int k = 1; k < r.Items.Count; k++)
+        {
+            string o = r.Items[(r.Step + k) % r.Items.Count].Trim();
+            if (o.Length > 0 && o != now.Trim() && !others.Contains(o)) others.Add(o);
+        }
+        string next = r.Items[(r.Step + 1) % r.Items.Count].Trim();
+        choices.AfterPause(others, () =>
+        {
+            if (nextBadge == null) nextBadge = new LayoutBadge();
+            Keys key = GetHotkey(HkLayout - 1);
+            nextBadge.Flash((key == Keys.None ? "Pause" : SettingsForm.Format(key)) + ": " + next, Theme.Accent, 2500);
+        });
+        watcherNote("word step " + (r.Step + 1) + " of " + r.Items.Count);
+        return true;
     }
 
     // Apps where Ctrl+Shift+V already has a meaning of its own: editors and IDEs (Markdown preview, the clipboard
@@ -820,7 +934,8 @@ partial class App
         pendingSave = false;
         pendingSaved = null;
         FlushRestore();
-        if (Native.GetClipboardSequenceNumber() == savedSeq) return;
+        // Untouched: the user's copy is still there, and KeyFish's is dropped from memory
+        if (Native.GetClipboardSequenceNumber() == savedSeq) { if (saved != null) saved.Wipe(); return; }
         restoreData = saved;
         restoreSeq = Native.GetClipboardSequenceNumber();
         if (restoreTimer == null)
@@ -853,6 +968,7 @@ partial class App
         uint seq = restoreSeq;
         restoreSeq = 0;
         if (Native.GetClipboardSequenceNumber() == seq) PutBack(saved);
+        else if (saved != null) saved.Wipe();   // another program has copied since: not put back, not kept
     }
 
     // A password a password manager put there (it marks it so) isn't put back: the manager clears it after a while, and
@@ -1003,6 +1119,13 @@ static class Clip
             {
                 string name = Name(f);
                 if (name != null) names.Add(name);
+            }
+            // A password manager's copy: its bytes aren't read at all (it is cleared, not put back)
+            saved.Sensitive = IsSensitive(names);
+            if (saved.Sensitive) return saved;
+            for (uint f = EnumClipboardFormats(0); f != 0; f = EnumClipboardFormats(f))
+            {
+                string name = Name(f);
                 if (Array.IndexOf(KeptStandard, f) < 0 && !(f >= 0xC000 && KeptNamed.Contains(name ?? ""))) continue;
                 IntPtr h = GetClipboardData(f);
                 if (h == IntPtr.Zero) continue;
@@ -1013,7 +1136,6 @@ static class Clip
                 kept += b.Length;
                 saved.Formats.Add(new KeyValuePair<uint, byte[]>(f, b));
             }
-            saved.Sensitive = IsSensitive(names);
         }
         finally { CloseClipboard(); }
         return saved;

@@ -314,3 +314,17 @@ The downloaded file's signature could not be verified — update cancelled.	Пі
 The new version could not be started. The previous version of KeyFish has been restored.	Не вдалося запустити нову версію. Відновлено попередню версію KeyFish.
 Suggest fixes	Підказувати виправлення
 When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it.	Якщо KeyFish не впевнений, що слово набрано не в тій розкладці, слово залишається як є, а біля курсора показується варіант в іншій розкладці. Клавіша виправлення розкладки замінює слово цим варіантом.
+Open settings	Відкрити параметри
+Windows spell checking is not installed: {0}	Перевірку орфографії Windows не встановлено: {0}
+Typos are fixed by the built-in word lists, so fewer of them are.	Помилки виправляються за вбудованими списками слів, тому рідше.
+Typos in this language are not fixed.	Помилки цією мовою не виправляються.
+To install it: Windows settings → the language → Language options → Basic typing.	Встановлення: параметри Windows → потрібна мова → «Параметри мови» → «Базове введення».
+typo: no certain fix	помилка: немає однозначного виправлення
+typo: a word ended with Enter is not fixed	помилка: після Enter слово не виправляється
+typo: the word has a capital letter	помилка: у слові велика літера
+typo: the window, field or caret position changed	помилка: змінилися вікно, поле або позиція курсора
+typo: typing went on before the fix	помилка: набір продовжився до виправлення
+Windows has no spell checking for this language	у Windows немає перевірки орфографії для цієї мови
+Word variants on a click	Варіанти слова за клацанням
+A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields.	Клацання по слову з помилкою показує над ним до трьох варіантів; клацання по варіанту замінює слово. Повторне клацання по правильному слову показує схожі слова, по слову, виправленому KeyFish, — набране. Клавіша виправлення розкладки після такого слова замінює його варіантом. Слово зчитується лише після клацання й не зберігається; у полях пароля не працює.
+Don't correct	Не виправляти

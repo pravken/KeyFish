@@ -1,3 +1,18 @@
+2.9.0 2026-12-19
+New:
+• Word variants on a click: a click on a misspelled word shows up to three variants above it (turn it on in Settings)
+• Typos are fixed without Windows spell checking too, by the built-in word lists
+Fixed:
+• Ctrl+Z pressed while a fix was being typed undid all the typed text, most often in Notepad
+• Right Ctrl+Z did not undo a fix
+• Modifier keys released on the lock screen could stay held for KeyFish
+• Double-clicking the tray icon did not restore minimized Settings
+• A word added to Never correct did not appear in Settings while they were open
+• A fix withdrawn in a password field stayed in the recent corrections
+Improved:
+• KeyFish says when Windows spell checking for a language is not installed, and uses it once installed, without a restart
+• Clipboard contents marked by a password manager are not read
+
 2.8.0 2026-12-16
 Fixed:
 • Volume and other media keys pressed while typing got in the way of fixes

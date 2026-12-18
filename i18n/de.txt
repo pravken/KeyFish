@@ -314,3 +314,17 @@ The downloaded file's signature could not be verified — update cancelled.	Die 
 The new version could not be started. The previous version of KeyFish has been restored.	Die neue Version konnte nicht gestartet werden. Die vorherige Version von KeyFish wurde wiederhergestellt.
 Suggest fixes	Korrekturen vorschlagen
 When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it.	Ist KeyFish nicht sicher, ob ein Wort im falschen Layout getippt wurde, bleibt das Wort unverändert, und die Variante im anderen Layout wird am Cursor angezeigt. Die Taste zur Layoutkorrektur ersetzt das Wort durch diese Variante.
+Open settings	Einstellungen öffnen
+Windows spell checking is not installed: {0}	Windows-Rechtschreibprüfung nicht installiert: {0}
+Typos are fixed by the built-in word lists, so fewer of them are.	Tippfehler werden anhand der integrierten Wortlisten korrigiert, daher seltener.
+Typos in this language are not fixed.	Tippfehler in dieser Sprache werden nicht korrigiert.
+To install it: Windows settings → the language → Language options → Basic typing.	Installation: Windows-Einstellungen → Sprache → Sprachoptionen → Grundlegende Eingabe.
+typo: no certain fix	Tippfehler: keine eindeutige Korrektur
+typo: a word ended with Enter is not fixed	Tippfehler: nach der Eingabetaste wird nicht korrigiert
+typo: the word has a capital letter	Tippfehler: das Wort enthält einen Großbuchstaben
+typo: the window, field or caret position changed	Tippfehler: Fenster, Feld oder Cursorposition geändert
+typo: typing went on before the fix	Tippfehler: vor der Korrektur wurde weitergeschrieben
+Windows has no spell checking for this language	Windows hat keine Rechtschreibprüfung für diese Sprache
+Word variants on a click	Wortvarianten per Klick
+A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields.	Ein Klick auf ein falsch geschriebenes Wort zeigt darüber bis zu drei Varianten; ein Klick auf eine Variante ersetzt das Wort. Ein zweiter Klick auf ein richtiges Wort zeigt ähnliche Wörter, auf ein von KeyFish korrigiertes Wort das Getippte. Die Taste zur Layoutkorrektur ersetzt ein solches Wort direkt danach durch eine Variante. Das Wort wird nur nach einem Klick gelesen und nicht gespeichert; in Passwortfeldern inaktiv.
+Don't correct	Nicht korrigieren

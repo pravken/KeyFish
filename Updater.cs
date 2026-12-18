@@ -135,6 +135,7 @@ static class Updater
         }
         catch (UnauthorizedAccessException)
         {
+            try { File.Delete(NewPath); } catch { }   // the downloaded copy isn't left in the folder
             return L.T("Нет прав на запись в папку программы. Загрузите новую версию вручную.",
                        "No permission to write to the app folder. Download the new version manually.");
         }

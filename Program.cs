@@ -210,6 +210,7 @@ partial class App : ApplicationContext
     bool hotkeysOff;   // a hotkey field in Settings is listening for keys
     readonly NotifyIcon tray = new NotifyIcon();
     readonly KeyboardWatcher watcher;
+    WordChoices choices;          // the bar with variants of a word (ClickBar.cs)
     bool busy;
 
     // The tray fish: blue for a Latin layout, orange for a Cyrillic one; it blinks after an auto-fix
@@ -341,6 +342,7 @@ partial class App : ApplicationContext
     readonly string exclusionsPath, ignoredPath, replacementsPath, learnedPath, appLayoutsPath, noAutoPath, backupDir;
     ToolStripMenuItem autoItem;
     SettingsForm settingsForm;
+    System.Windows.Forms.Timer listsTimer;   // while Settings is open: word lists changed by KeyFish
 
     // Before 1.6.0 the app was called LayoutFix: carry over its settings and autostart
     static void MigrateFromLayoutFix()
@@ -522,6 +524,10 @@ partial class App : ApplicationContext
         // A hint at the caret: the word as it would be in the other layout, and the key that makes it so
         watcher.HintShown = alt => ui.Post(_ => ShowHint(alt), null);
         watcher.HintGone = () => ui.Post(_ => { if (hintBadge != null) hintBadge.HideNow(); }, null);
+        choices = new WordChoices(watcher, ui);
+        watcher.MouseSeen = choices.Mouse;
+        watcher.KeySeen = choices.Key;
+        choices.On = GetSetting("WordChoices", 0) != 0;
         LoadAppLayouts();
 
         endSession = new EndSessionWindow(ExitThread);
@@ -663,7 +669,13 @@ partial class App : ApplicationContext
 
     void OpenSettings()
     {
-        if (settingsForm != null) { settingsForm.Activate(); return; }
+        if (settingsForm != null)
+        {
+            // Minimized, Activate alone leaves it on the taskbar
+            if (settingsForm.WindowState == FormWindowState.Minimized) settingsForm.WindowState = FormWindowState.Normal;
+            settingsForm.Activate();
+            return;
+        }
         FileQueue.Flush(2000);   // words KeyFish has just learned reach the files before Settings reads them
         string ignoredBefore = ReadText(ignoredPath), learnedBefore = ReadText(learnedPath);
 
@@ -681,6 +693,7 @@ partial class App : ApplicationContext
             settingsForm = NewSettingsForm(ignoredBefore, learnedBefore);
             // Settings apply at every change: the copy is made once, before the first of them, and again before an import
             bool backedUp = false;
+            string seenIgnored = ignoredBefore, seenLearned = learnedBefore;   // the lists as the window last saw the files
             settingsForm.Apply = f =>
             {
                 var keysBefore = Enumerable.Range(0, HotkeyDefaults.Length).Select(GetHotkey).ToArray();
@@ -698,10 +711,24 @@ partial class App : ApplicationContext
                 if (!backedUp) { Backup(ignoredBefore, learnedBefore); backedUp = true; }
                 return ApplyLook(f);
             };
+            // Words KeyFish adds or moves while the window is open (a fix undone with Ctrl+Z) show up in it
+            listsTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+            listsTimer.Tick += (s, e) =>
+            {
+                if (settingsForm == null || busy) return;
+                FileQueue.Flush(200);
+                string nowIgnored, nowLearned;
+                try { nowIgnored = ReadText(ignoredPath); nowLearned = ReadText(learnedPath); }
+                catch (IOException) { return; } catch (UnauthorizedAccessException) { return; }   // being written: the next tick
+                if (nowIgnored != seenIgnored) { settingsForm.TakeWords(true, seenIgnored, nowIgnored); seenIgnored = ignoredBefore = nowIgnored; }
+                if (nowLearned != seenLearned) { settingsForm.TakeWords(false, seenLearned, nowLearned); seenLearned = learnedBefore = nowLearned; }
+            };
+            listsTimer.Start();
             settingsForm.ShowDialog();
         }
         finally
         {
+            if (listsTimer != null) { listsTimer.Dispose(); listsTimer = null; }
             HotkeyBox.RecordingChanged -= recording;
             if (settingsForm != null) settingsForm.Dispose();
             settingsForm = null;
@@ -720,7 +747,7 @@ partial class App : ApplicationContext
             StatsTotal = total, StatsSince = StatsSince(), StatsRecent = RecentStats(total), StatsDays = new Dictionary<int, int>(Daily()),
             StatsDaysSince = GetSetting("StatsDaysSince", DayKey(DateTime.Today)), ResetStats = ResetStats,
             OpenAbout = owner => ShowAbout(owner), Updates = Packaged.Yes ? null : updates,
-            BackupDir = backupDir, TrayLetters = trayLetters, LayoutColors = new Dictionary<string, Color>(layoutColors, StringComparer.OrdinalIgnoreCase), AutoCorrect = autoCorrect, LayoutBadge = showBadge, Sound = playSound, SoundMap = new Dictionary<string, string>(Sounds.Map), SoundsDir = Sounds.Dir, RecentMenu = watcher.KeepRecent, Typography = watcher.Typography, QuickKey = watcher.QuickKey, Typos = watcher.FixTypos, QuietFullscreen = watcher.QuietFullscreen, SwitchWhileTyping = watcher.SwitchWhileTyping, Hints = watcher.Hints, UndoCtrlZ = watcher.UndoWithCtrlZ, LayoutColor = showLayout, Autostart = IsAutostart(),
+            BackupDir = backupDir, TrayLetters = trayLetters, LayoutColors = new Dictionary<string, Color>(layoutColors, StringComparer.OrdinalIgnoreCase), AutoCorrect = autoCorrect, LayoutBadge = showBadge, Sound = playSound, SoundMap = new Dictionary<string, string>(Sounds.Map), SoundsDir = Sounds.Dir, RecentMenu = watcher.KeepRecent, Typography = watcher.Typography, QuickKey = watcher.QuickKey, Typos = watcher.FixTypos, WordChoices = choices.On, QuietFullscreen = watcher.QuietFullscreen, SwitchWhileTyping = watcher.SwitchWhileTyping, Hints = watcher.Hints, UndoCtrlZ = watcher.UndoWithCtrlZ, LayoutColor = showLayout, Autostart = IsAutostart(),
             CheckUpdates = GetSetting("CheckUpdates", 1) != 0, Hotkeys = keys, Language = L.Setting, UiScale = GetSetting("UiScale", 0), ThemeMode = Theme.Mode, Holiday = Theme.Holidays, SkinLogo = Theme.SkinLogo, SkinSound = Theme.SkinSound, Snow = Theme.Snow, CustomAccent = Skin.Custom.Accent, CustomWindow = Skin.Custom.Window,
             Replacements = ReadText(replacementsPath), Exclusions = ReadText(exclusionsPath), Ignored = ignored, Learned = learned,
             AppLayouts = ReadText(appLayoutsPath), NoAutoLayouts = ReadText(noAutoPath), InstalledLayouts = new List<LayoutTable>(watcher.Layouts.All)
@@ -747,6 +774,7 @@ partial class App : ApplicationContext
         if (!f.RecentMenu) watcher.ClearRecent();
         watcher.QuickKey = f.QuickKey; SetSetting("QuickKey", f.QuickKey);
         watcher.FixTypos = f.Typos; SetSetting("Typos", f.Typos ? 1 : 0);
+        choices.On = f.WordChoices; SetSetting("WordChoices", f.WordChoices ? 1 : 0);
         watcher.QuietFullscreen = f.QuietFullscreen; SetSetting("QuietFullscreen", f.QuietFullscreen ? 1 : 0);
         watcher.SwitchWhileTyping = f.SwitchWhileTyping; SetSetting("SwitchWhileTyping", f.SwitchWhileTyping ? 1 : 0);
         watcher.Hints = f.Hints; SetSetting("Hints", f.Hints ? 1 : 0);
@@ -1089,7 +1117,7 @@ static class Packaged
         {
             var task = Task();
             if (!on) { task.Disable(); return true; }
-            return Wait(task.RequestEnableAsync()) != Windows.ApplicationModel.StartupTaskState.DisabledByUser;
+            return On(Wait(task.RequestEnableAsync()));   // off in Task Manager, or by a policy: not on
         }
         catch { return true; }
     }

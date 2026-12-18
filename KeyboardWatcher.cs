@@ -31,6 +31,7 @@ class KeyboardWatcher
     {
         public string From, To;
         public List<string> Words;           // what goes to "Never correct" if the user picks it
+        internal List<Fixed> Lately;         // its words among those fixed lately: dropped with it if it isn't typed
     }
 
     public volatile bool KeepRecent = true;
@@ -38,7 +39,7 @@ class KeyboardWatcher
 
     public List<RecentFix> Recent { get { lock (sync) return new List<RecentFix>(recent); } }
 
-    public void ClearRecent() { lock (sync) recent.Clear(); }
+    public void ClearRecent() { lock (sync) { recent.Clear(); fixedLately.Clear(); } }
 
     // Why words were left alone, for "Why wasn't it corrected?" in the tray menu: the last five of the last
     // 15 minutes, in memory only. Ordinary words typed right aren't kept, and a word is kept only where it helps put
@@ -73,7 +74,9 @@ class KeyboardWatcher
     // Everything KeyFish remembers about recent typing, gone at once (the session was locked)
     public void ClearMemory()
     {
-        lock (sync) { ResetAll(); last = null; erasedKeys = null; eraseSnapshot = null; eraseRec = null; recent.Clear(); DropHint(); }
+        lock (sync) { ResetAll(); last = null; erasedKeys = null; eraseSnapshot = null; eraseRec = null; recent.Clear(); fixedLately.Clear(); DropHint(); }
+        W.ForgetModifiers();
+        ctrlHeld = ctrlLifted = undoOwed = false;
         lock (verdicts) verdicts.Clear();
     }
 
@@ -110,14 +113,21 @@ class KeyboardWatcher
         }
     }
 
+    // The fix is decided before the focus check may have answered: what it adds to the words fixed lately goes
+    // with it, so a word typed into a password field isn't kept when the fix is withdrawn (Forget)
     RecentFix Remember(string from, string to, List<string> words)
     {
+        var fix = new RecentFix { From = from, To = to, Words = new List<string>(words), Lately = new List<Fixed>() };
         var shown = to.Split(' ');
         if (shown.Length == words.Count)
-            for (int i = 0; i < shown.Length; i++) fixedLately.Add(new Fixed { Typed = words[i], Shown = shown[i], At = Environment.TickCount });
+            for (int i = 0; i < shown.Length; i++)
+            {
+                var f = new Fixed { Typed = words[i], Shown = shown[i], At = Environment.TickCount };
+                fixedLately.Add(f);
+                fix.Lately.Add(f);
+            }
         if (fixedLately.Count > 20) fixedLately.RemoveRange(0, fixedLately.Count - 20);
-        if (!KeepRecent) return null;
-        var fix = new RecentFix { From = from, To = to, Words = new List<string>(words) };
+        if (!KeepRecent) return fix;   // not listed in the tray, but still known as fixed lately
         recent.Insert(0, fix);
         if (recent.Count > 10) recent.RemoveAt(10);
         return fix;
@@ -126,7 +136,7 @@ class KeyboardWatcher
     // Words fixed lately, in memory only. The user erases such a word (a part of it is enough) or presses Ctrl+Z some
     // keys later, and types it as it was: the fix was wrong. The word stays this time and goes to Never correct, as
     // after an undo right away. Under sync
-    class Fixed { public string Typed, Shown; public int At; public bool Doubted; }
+    internal class Fixed { public string Typed, Shown; public int At; public bool Doubted; }
     readonly List<Fixed> fixedLately = new List<Fixed>();
     const int DoubtMs = 60000;
 
@@ -229,6 +239,7 @@ class KeyboardWatcher
         public IntPtr Hwnd;
         public WordRec TypoRec;              // not null: check the word for a typo (the space is already typed)
         public LayoutTable TypoLayout;       // with TypoRec: the layout the word is in on screen, once its fix put it in another one
+        public bool Explain;                 // with TypoRec: not a word KeyFish knows; if it stays, the menu says why
         public int Serial;                   // keySerial when the typo job was made
         public bool ReleaseCtrl;             // lift the held Ctrl while typing (undo via Ctrl+Z)
         public int CtrlComboVk;              // not 0: send Ctrl + this key (Ctrl is still held after an undo)
@@ -304,6 +315,94 @@ class KeyboardWatcher
             return spell.Fix(word, tag, w => model == null ? 0 : model.Count(w));
         }
     }
+
+    // A click, an arrow, Home or End came after the last letter typed: the caret is where the user put it, maybe in the middle of a word
+    public volatile bool ClickedLast;
+    // Nothing can be selected: the last thing done was a letter typed, or Pause's own word put in. Ctrl+C then needn't be
+    // tried first, and with nothing selected it takes the whole 0.6 s of its wait
+    public volatile bool NoSelection;
+    // A hotkey is at work: the keys it sends aren't the user's
+    public volatile bool HotkeyKeys;
+
+    // What the user may have meant by this word, the likeliest first, in its case. right: it is a right word as it is
+    public List<string> Similar(string word, out bool right)
+    {
+        right = true;
+        string script = LayoutTable.ScriptOf(word[0]), lower = word.ToLowerInvariant();
+        foreach (var t in Layouts.All)
+        {
+            string tag;
+            if (t.Script != script || !TypoFixer.Knows(t.Lang) || !SpellTags.TryGetValue(t.Lang, out tag)) continue;
+            var model = Detector.Load(t.Lang);
+            bool all = word.Length > 1 && word == word.ToUpperInvariant(), capital = char.IsUpper(word[0]);
+            lock (spellSync)
+            {
+                if (spell == null) { spell = new SpellService(); typoFixer = new TypoFixer(spell); }
+                right = IsIgnored(lower) || (spell.Has(tag) ? spell.IsRight(all ? lower : word, tag) : typoFixer.Right(lower, tag, model));   // without Windows' checker, the built-in lists (as WordChooser)
+                return typoFixer.Variants(lower, tag, model, t, 3, true)
+                    .ConvertAll(w => all ? w.ToUpperInvariant() : capital ? char.ToUpperInvariant(w[0]) + w.Substring(1) : w);
+            }
+        }
+        return new List<string>();
+    }
+
+    // ---------- Word choices (ClickBar.cs) ----------
+
+    WordChooser chooser;
+    public Action<int, System.Drawing.Point, int> MouseSeen;   // the bar: every button and the wheel, on the hook thread
+    public Action KeySeen;                  // the bar: a key the user pressed, on the hook thread
+
+    public List<string> Choices(string word, bool evenRight)
+    {
+        bool right;
+        return Choices(word, evenRight, out right);
+    }
+
+    // Up to three words the user may have meant, in its case; right: it is a right word as it is
+    public List<string> Choices(string word, bool evenRight, out bool right)
+    {
+        lock (spellSync)
+        {
+            if (spell == null) { spell = new SpellService(); typoFixer = new TypoFixer(spell); }
+            if (chooser == null) chooser = new WordChooser(spell, typoFixer, () => Layouts.All) { Ignored = IsIgnored };
+            return chooser.For(word, evenRight, 3, out right);
+        }
+    }
+
+    // Variants are offered where a hotkey may act: not in an app turned off, not in a password field, not while paused
+    // or in a full-screen game
+    public bool ChoicesAllowed(IntPtr hwnd)
+    {
+        if (!Enabled || hwnd == IntPtr.Zero || IsOwnWindow(hwnd) || W.HasMoreRights(hwnd)) return false;
+        if (QuietFullscreen && IsFullscreen(hwnd)) return false;
+        return HotkeyVerdict(hwnd) == HotkeyHere.Yes;
+    }
+
+    // What was typed before KeyFish fixed it into this word, in the last 10 minutes; null if it wasn't a fix
+    public string TypedBefore(string shown)
+    {
+        lock (sync)
+            for (int i = fixedLately.Count - 1; i >= 0; i--)
+            {
+                var f = fixedLately[i];
+                if (Environment.TickCount - f.At < 600000 && f.Shown == shown && f.Typed != shown) return f.Typed;
+            }
+        return null;
+    }
+
+    // The user put back with the bar what was typed before a fix: the fix was wrong, as after an undo
+    public void FixWasWrong(string typed, string shown)
+    {
+        lock (sync)
+        {
+            fixedLately.RemoveAll(f => f.Typed == typed && f.Shown == shown);
+            IgnoreAfterUndo(typed);
+            Interlocked.Increment(ref undoCount);
+        }
+    }
+
+    // "Don't correct" in the bar: the word is right as it is
+    public void NeverCorrectWord(string word) { lock (sync) AddIgnored(word.ToLowerInvariant()); }
 
     // Typos in a text, fixed the way they are while typing: a word that none of the word lists of its alphabet's
     // installed languages knows, and that the Windows spell checker of one of them fixes with confidence. The case kept
@@ -397,9 +496,19 @@ class KeyboardWatcher
     bool replaying;                      // a batch is being sent: its SendInput hasn't returned yet
     int replayBatch;                     // the batch being sent; one given up as stuck no longer counts
 
+    bool undoOwed;                       // Ctrl+Z came while the fix was being typed: undone first, before keys held after it
+
     void StartReplay()
     {
         if (replaying) return;           // the batch on its way starts the next one when it is through
+        if (undoOwed)
+        {
+            undoOwed = false;
+            bool was = pending;
+            pending = false;
+            if (StartUndo(true)) { if (ctrlHeld) ctrlLifted = true; return; }   // the keys held after it are replayed after the undo
+            pending = was;
+        }
         if (heldDuringPending.Count == 0) { pending = false; replayLeft = 0; return; }
         var keys = heldDuringPending.ToArray();
         heldDuringPending.Clear();
@@ -613,6 +722,9 @@ class KeyboardWatcher
     void OnMouse(int code, IntPtr wParam, IntPtr lParam)
     {
         int msg = wParam.ToInt32();
+        var seen = MouseSeen;
+        if (code >= 0 && msg != 0x0200 && seen != null)
+            try { seen(msg, new System.Drawing.Point(Marshal.ReadInt32(lParam, 0), Marshal.ReadInt32(lParam, 4)), Marshal.ReadInt32(lParam, 16)); } catch { }
         if (code >= 0 && (msg == 0x0201 || msg == 0x0202))
         {
             var pt = new W.PT { X = Marshal.ReadInt32(lParam, 0), Y = Marshal.ReadInt32(lParam, 4) };
@@ -633,6 +745,8 @@ class KeyboardWatcher
         {
             Notify();
             lastShiftTap = 0;
+            ClickedLast = msg == 0x0201;
+            NoSelection = false;
             // A click may move the caret, so what is being typed starts over. A click in another window (the fix's
             // notification, the taskbar) leaves the caret where it was: the last fix can still be taken back there
             var at = new W.PT { X = Marshal.ReadInt32(lParam, 0), Y = Marshal.ReadInt32(lParam, 4) };
@@ -701,7 +815,11 @@ class KeyboardWatcher
             }
             // The modifiers the user holds, as only the hook can tell: a fix lifts them while it types, and the state
             // Windows keeps then says they are up
-            if (k.dwExtraInfo != W.Marker && k.scanCode != 0x21D) W.NoteModifier((int)k.vkCode, down);
+            if (k.dwExtraInfo != W.Marker && k.scanCode != 0x21D)
+            {
+                if (down && !pending && !ctrlLifted && running == null) W.SyncModifiers();
+                W.NoteModifier((int)k.vkCode, down);
+            }
             // KeyFish's own key that checks the hook is alive (CheckHooks): no app gets it
             if (k.dwExtraInfo == W.ProbeMarker) { probeSeen = true; return true; }
             if (k.dwExtraInfo != W.Marker && QuickKey != 0)
@@ -773,7 +891,10 @@ class KeyboardWatcher
             {
                 // A correction was queued after it was held (a replayed space ended a word): back in the queue, in its place
                 keySerial++;
-                heldDuringPending.Insert(Math.Min(replayInsertAt++, heldDuringPending.Count), Held(vk, scan, extended));
+                // Its modifiers as replayed (sent along with it), not as the user holds them now: Held() would drop the
+                // Shift of a replayed capital ("M" typed again as "m")
+                heldDuringPending.Insert(Math.Min(replayInsertAt++, heldDuringPending.Count), new HeldKey { Vk = vk, Scan = scan, Extended = extended,
+                    Shift = Down(0x10), Ctrl = Down(0x11), Alt = Down(0x12), Win = Down(0x5B) || Down(0x5C) });
                 swallow = true;
             }
             if (replayLeft == 0 && noJobs && !replaying) StartReplay();
@@ -782,9 +903,9 @@ class KeyboardWatcher
     }
 
     // A key a job swallowed, given back as typed: a space, Enter, Tab, or a letter that went with Ctrl
-    static HeldKey Given(int vk, bool ctrl)
+    static HeldKey Given(int vk, bool ctrl, bool shift = false)
     {
-        return new HeldKey { Vk = vk, Scan = (int)W.MapVirtualKeyEx((uint)vk, 0, IntPtr.Zero), Ctrl = ctrl };
+        return new HeldKey { Vk = vk, Scan = (int)W.MapVirtualKeyEx((uint)vk, 0, IntPtr.Zero), Ctrl = ctrl, Shift = shift };
     }
 
     // The modifiers as the user holds them, as the hook saw them: a key is held back while a fix types, and the fix lets
@@ -806,12 +927,19 @@ class KeyboardWatcher
             keySerial++;
             lastKeyAt = Stopwatch.GetTimestamp();
             DropHint();
+            if (!HotkeyKeys)
+            {
+                ClickedLast = vk >= 0x21 && vk <= 0x28;
+                NoSelection = (vk == 0x08 || vk == 0x20 || (vk >= 0x30 && vk <= 0x5A) || (vk >= 0xBA && vk <= 0xE2)) && !Down(0x11) && !Down(0x12) && !Down(0x5B) && !Down(0x5C);
+                var key = KeySeen;
+                if (key != null) try { key(); } catch { }
+            }
 
             // A correction that hasn't finished in 3 seconds is stuck (its thread failed): stop holding keystrokes,
             // give back the ones held so far, rather than swallow all typing until KeyFish is closed
             if (pending && Environment.TickCount - pendingSince > 3000)
             {
-                pending = false;
+                pending = undoOwed = false;
                 replayLeft = 0;
                 replaying = false;
                 replayBatch++;   // a batch still on its way no longer counts
@@ -830,7 +958,7 @@ class KeyboardWatcher
                     job.Started = true;   // and never sent now
                     if (job.Replay != null) stuck.AddRange(job.Replay);
                     else if (job.CtrlComboVk != 0) stuck.Add(Given(job.CtrlComboVk, true));
-                    else if (job.TerminatorVk != 0 && job.OwnsTerminator) stuck.Add(Given(job.TerminatorVk, false));
+                    else if (job.TerminatorVk != 0 && job.OwnsTerminator) stuck.Add(Given(job.TerminatorVk, false, job.EndShift == 2));   // Shift+Enter stays Shift+Enter
                 }
                 stuckGen++;
                 stuck.AddRange(heldDuringPending);
@@ -852,6 +980,15 @@ class KeyboardWatcher
 
             if (pending && !replayed)
             {
+                // Ctrl+Z while the fix is still being typed (Notepad takes it a key at a time): the undo of that fix once
+                // it is through. Replayed later as a plain Ctrl+Z, it would reach the app, whose own undo takes back
+                // all the text typed
+                if (vk == 0x5A && UndoWithCtrlZ && !undoOwed && heldDuringPending.Count == 0 && last != null && last.Backspaced == 0 &&
+                    W.HookHolds(W.CtrlKeys) && !W.HookHolds(W.ShiftKeys | W.AltKeys | W.WinKeys))
+                {
+                    undoOwed = true;
+                    return true;
+                }
                 // While a correction is being typed, hold keystrokes back and replay them afterwards,
                 // with the modifiers held right now: by the replay the user may have let go of Shift
                 heldDuringPending.Add(Held(vk, scan, extended));
@@ -909,7 +1046,7 @@ class KeyboardWatcher
 
             // AltGr (right Alt, which Windows reports as Ctrl+Alt) types letters in many layouts: Polish ą, ł, ę…
             bool altGr = Down(0xA5) || (ctrl && Down(0x12));
-            bool typesChar = layout != null && LayoutTable.IsTypingKey(scan) && !(vk >= 0xA6 && vk <= 0xB7) &&   // browser and launch keys have letters' scan codes too
+            bool typesChar = layout != null && LayoutTable.IsTypingKey(scan) && !(vk >= 0xA6 && vk <= 0xB7) && vk != 0x6F &&   // browser and launch keys have letters' scan codes too; the numpad / has the scan code of "." in Russian
                              (layout.CharFor(scan, shift, caps, altGr) != '\0' || layout.DeadFor(scan, shift, caps, altGr) != '\0');
             // Win+Space switches the layout (Windows 10 and 11): the word goes on, like after Alt+Shift
             if (vk == 0x20 && (Down(0x5B) || Down(0x5C)) && !ctrl && !Down(0x12)) return false;
@@ -1530,7 +1667,7 @@ class KeyboardWatcher
         }
         // Not checked yet (under a heavy load a check can take a second): the word is decided now, and a fix of it is
         // held, with the keys typed after it, until the check comes. Without a fix nothing waits
-        verifyFrom = verified ? 0 : movedInWord ? GuardClock.Now | 1 : wordStartedAt | 1;
+        verifyFrom = verified ? 0 : movedInWord ? GuardClock.Stamp() : wordStartedAt == 0 ? 1 : wordStartedAt;
 
         var current = Layouts.Get(W.LayoutHkl(hwnd));
         var T = current == null ? null : Detector.Loaded(current.Lang);
@@ -1823,7 +1960,7 @@ class KeyboardWatcher
             Diagnose(hwnd, IsIgnored(typed) ? "in Never correct" : "looks right as typed");
             string typedCore = Detector.Core(typed, current.Lang);
             // Another layout makes a word of these keys: more likely that than a typo, and the hint offers it
-            bool elsewhere = false;
+            bool elsewhere = false, explainTypo = false, sentenceStart = StartsSentence();
             for (int i = 0; i < alts.Count && fixTypos && !elsewhere; i++)
             {
                 string altCore = Detector.Core(alts[i], others[i].Lang);
@@ -1842,18 +1979,20 @@ class KeyboardWatcher
                     readsAsWord = !string.IsNullOrEmpty(altCore) && altModels[i].Count(altCore) > 0;
                 }
                 if (readsAsWord) Explain(hwnd, "unsure", typed);
-                else Explain(hwnd, "unknown");
+                else if (!fixTypos) Explain(hwnd, "unknown");
+                else if (terminatorVk == 0x20 && TypoCandidate(typed, current.Lang, sentenceStart)) explainTypo = true;   // the typo check knows more
+                else if (TypoCandidate(typed, current.Lang, sentenceStart)) Explain(hwnd, "typo-enter");
+                else Explain(hwnd, TypoCandidate(typed.ToLowerInvariant(), current.Lang, sentenceStart) ? "typo-capital" : "unknown");
                 if (readsAsWord && Hints && terminatorVk == 0x20) OfferHint(rec, typed, others, alts, altModels, preferred, hwnd);
             }
             rec.Unchecked = verifyFrom != 0;
-            bool sentenceStart = StartsSentence();
             rec.FocusSeq = guard != null ? guard.FocusChanges : -1;
             PushHistory(rec);
             // Typos are checked after the space without holding it; Enter may already have sent a message
             // The spell check can take a while (Windows loads the dictionary on first use), so typing isn't held
             // for it; what was typed meanwhile is typed again with the fix
             if (fixTypos && terminatorVk == 0x20 && !elsewhere && TypoCandidate(typed, current.Lang, sentenceStart))
-                typoJobs.Add(new Job { TypoRec = rec, TypoLayout = current, TerminatorVk = terminatorVk, Hwnd = hwnd, Serial = keySerial, Epoch = focusEpoch, VerifyFrom = verifyFrom });
+                typoJobs.Add(new Job { Explain = explainTypo, TypoRec = rec, TypoLayout = current, TerminatorVk = terminatorVk, Hwnd = hwnd, Serial = keySerial, Epoch = focusEpoch, VerifyFrom = verifyFrom });
             return false;
         }
 
@@ -2005,6 +2144,7 @@ class KeyboardWatcher
         for (int i = at; i < history.Count; i++)
         {
             if (history[i].TerminatorVk != 0x20) return null;
+            if (i > at && history[i].Shown != null && history[i].Shown.IndexOfAny(new[] { '{', '\r', '\n' }) >= 0) return null;   // a replacement with a {placeholder} or lines: not typed again as it is
             if (i > at) sb.Append(history[i].Shown);
             sb.Append(' ');
         }
@@ -2023,7 +2163,7 @@ class KeyboardWatcher
         string typed = rec.Shown;
         bool changed = rec.Changed;   // by the fix of its layout
         string text = TypoFixed(rec, job.TypoLayout);
-        if (text == null) return;
+        if (text == null) { if (job.Explain) ExplainTypo(job, typed); return; }
         // Not checked yet when the word ended (typed fast): it may have gone into a password field
         if (job.VerifyFrom != 0 && !AwaitCheck(job.VerifyFrom, job.Epoch)) { Diagnose(job.Hwnd, "typo left: the focus wasn't checked in time"); return; }
         var clock = Stopwatch.StartNew();
@@ -2033,8 +2173,8 @@ class KeyboardWatcher
                 lock (sync)
                 {
                     // A click since (focusEpoch) or a focus moved by the app: the caret may be elsewhere
-                    if (W.GetForegroundWindow() != job.Hwnd || job.Epoch != focusEpoch || rec.Changed != changed || rec.Shown != typed || (changed && !history.Contains(rec)) || passwordFocused) { Diagnose(job.Hwnd, "typo left: a click, another window or the word changed"); return; }
-                    if (guard != null && rec.FocusSeq != -1 && guard.FocusChanges != rec.FocusSeq) { Diagnose(job.Hwnd, "typo left: the focus moved"); return; }
+                    if (W.GetForegroundWindow() != job.Hwnd || job.Epoch != focusEpoch || rec.Changed != changed || rec.Shown != typed || (changed && !history.Contains(rec)) || passwordFocused) { Diagnose(job.Hwnd, "typo left: a click, another window or the word changed"); if (job.Explain && !passwordFocused) Explain(job.Hwnd, "typo-moved"); return; }
+                    if (guard != null && rec.FocusSeq != -1 && guard.FocusChanges != rec.FocusSeq) { Diagnose(job.Hwnd, "typo left: the focus moved"); if (job.Explain) Explain(job.Hwnd, "typo-moved"); return; }
                     // Another fix is being typed, or the last key may still be on its way to the app
                     if (!pending && Stopwatch.GetTimestamp() - lastKeyAt > Stopwatch.Frequency / 125)
                     {
@@ -2045,6 +2185,37 @@ class KeyboardWatcher
                 Thread.Sleep(2);
             }
         Diagnose(job.Hwnd, "typo left: no pause to type the fix in");
+        if (job.Explain) Explain(job.Hwnd, "typo-typing");
+    }
+
+    // Nothing to fix the word with: is it right for all that, is there nothing to check it by, or no certain fix
+    void ExplainTypo(Job job, string typed)
+    {
+        string lang = job.TypoLayout.Lang, core = Detector.Core(typed, lang), tag;
+        if (string.IsNullOrEmpty(core) || !SpellTags.TryGetValue(lang, out tag)) { Explain(job.Hwnd, "unknown"); return; }
+        string reason;
+        lock (spellSync)
+        {
+            if (spell == null) return;
+            if (TypoFixer.Knows(lang)) reason = typoFixer.Right(core.ToLowerInvariant(), tag, Detector.Loaded(lang)) ? null : "typo-unsure";
+            else reason = !spell.Has(tag) ? "no-speller" : spell.IsRight(core, tag) ? null : "typo-unsure";
+        }
+        Diagnose(job.Hwnd, "typo left: " + (reason == null ? "a right word" : reason == "no-speller" ? "Windows has no spell checker for the language" : "no certain fix"));
+        if (reason != null) Explain(job.Hwnd, reason);
+    }
+
+    // The languages of these layouts that typos can be fixed in and Windows has no spell checker for
+    public static List<LayoutTable> WithoutSpeller(IEnumerable<LayoutTable> layouts)
+    {
+        var list = new List<LayoutTable>();
+        string tag;
+        try
+        {
+            var speller = new SpellService();
+            foreach (var t in layouts) if (t.Lang != null && SpellTags.TryGetValue(t.Lang, out tag) && !speller.Has(tag) && !list.Exists(o => o.Lang == t.Lang)) list.Add(t);
+        }
+        catch { }   // no spell checking in this Windows at all: nothing to advise
+        return list;
     }
 
     // Under sync
@@ -2053,9 +2224,9 @@ class KeyboardWatcher
         // Typing went on: what came after the word is erased and typed again with it
         bool typedOn = keySerial != job.Serial;
         // The older rule picks a wrong word more often, so it fixes only the word just ended, as it always did
-        if (typedOn && !TypoFixer.Knows(job.TypoLayout.Lang)) { Diagnose(job.Hwnd, "typo left: typing went on"); return; }
+        if (typedOn && !TypoFixer.Knows(job.TypoLayout.Lang)) { Diagnose(job.Hwnd, "typo left: typing went on"); if (job.Explain) Explain(job.Hwnd, "typo-typing"); return; }
         string after = typedOn ? TypedAfter(rec) : " ";
-        if (after == null) { Diagnose(job.Hwnd, "typo left: the text after it isn't known"); return; }
+        if (after == null) { Diagnose(job.Hwnd, "typo left: the text after it isn't known"); if (job.Explain) Explain(job.Hwnd, "typo-typing"); return; }
         SetPending();   // hold what's typed from now on, while the fix is being typed
         var fix = Remember(typed, text, new List<string> { typed });
         // Once typing went on there is no undo by Pause or Ctrl+Z, as after any other fix
@@ -2075,7 +2246,7 @@ class KeyboardWatcher
         // erased and typed again with the fix
         Queue(new Job
         {
-            Backspaces = typed.Length + after.Length, Text = typedOn ? text + after : text, TerminatorVk = typedOn ? 0 : job.TerminatorVk,
+            Backspaces = Steps(typed) + Steps(after), Text = typedOn ? text + after : text, TerminatorVk = typedOn ? 0 : job.TerminatorVk,
             Hwnd = job.Hwnd, Recent = fix, FocusSeq = guard != null ? guard.FocusChanges : -1
         });
     }
@@ -2206,8 +2377,8 @@ class KeyboardWatcher
         lock (sync)
         {
             history.Clear();
-            if (job.Recent != null) recent.Remove(job.Recent);
-            if (last != null) { recent.Remove(last.Recent); last = null; }
+            Forget(job.Recent);
+            if (last != null) { Forget(last.Recent); last = null; }
             if (job.Expansion) Interlocked.Decrement(ref expansionCount);
             else Interlocked.Decrement(ref correctionCount);
         }
@@ -2222,12 +2393,20 @@ class KeyboardWatcher
         Execute(new Job { Text = "", TerminatorVk = job.TerminatorVk, EndShift = job.EndShift, Hwnd = job.Hwnd, Gen = job.Gen });
     }
 
+    // A fix not typed after all, under sync: off the tray list and out of the words fixed lately
+    void Forget(RecentFix fix)
+    {
+        if (fix == null) return;
+        recent.Remove(fix);
+        if (fix.Lately != null) fixedLately.RemoveAll(f => fix.Lately.Contains(f));
+    }
+
     // A fix that isn't typed after all: it isn't listed among the fixes, and Pause has nothing to take back
     void NotTyped(Job job)
     {
         lock (sync)
         {
-            if (job.Recent != null) recent.Remove(job.Recent);
+            Forget(job.Recent);
             if (last != null && last.Hwnd == job.Hwnd) last = null;
             history.Clear();
         }
@@ -3025,8 +3204,9 @@ static class W
         return i;
     }
 
-    public static void AddKeyDown(List<INPUT> list, int vk) { list.Add(Key((ushort)vk, 0, 0)); }
-    public static void AddKeyUp(List<INPUT> list, int vk) { list.Add(Key((ushort)vk, 0, 2)); }
+    public static void AddKeyDown(List<INPUT> list, int vk) { list.Add(Key((ushort)vk, 0, ExtendedFlag(vk))); }
+    // The right Ctrl, Alt and Win need the extended flag: without it Windows lets go of the left one instead
+    public static void AddKeyUp(List<INPUT> list, int vk) { list.Add(Key((ushort)vk, 0, 2 | ExtendedFlag(vk))); }
 
     public static void AddKey(List<INPUT> list, int vk)
     {
@@ -3093,6 +3273,20 @@ static class W
         int bit = ModBit(vk);
         if (bit != 0) heldMods = down ? heldMods | bit : heldMods & ~bit;
     }
+
+    // A release the hook never saw (Win+L, Ctrl+Alt+Del, a UAC prompt: the keys went up on the secure desktop) would
+    // leave a modifier "held" for good: a key held back during a fix would be typed back with it (Win+D, Win+L) and the
+    // modifier pressed back after. Called on the user's key while KeyFish lifts nothing, when Windows' state is the truth
+    public static void SyncModifiers()
+    {
+        int held = heldMods;
+        if (held == 0) return;
+        int now = HeldNow(0xFF);
+        if (now != held) heldMods = now;
+    }
+
+    // The session was locked: whatever was held went up out of sight
+    public static void ForgetModifiers() { heldMods = 0; }
 
     public static bool HoldsShift { get { return HeldNow(ShiftKeys) != 0; } }
     public static bool HookShift { get { return (heldMods & ShiftKeys) != 0; } }
@@ -3433,7 +3627,9 @@ class WordList
     // The file is as KeyFish last read or wrote it; if Settings or Notepad changed it meanwhile, it isn't
     bool InSync()
     {
-        try { lock (gate) return File.Exists(path) ? File.GetLastWriteTimeUtc(path) == stamp : stamp == DateTime.MinValue; }
+        // The disk is asked outside the lock: the keyboard hook takes the same lock to look a word up, and a slow disk
+        // must not hold it
+        try { var t = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue; lock (gate) return t == stamp; }
         catch { return false; }
     }
 
@@ -3441,7 +3637,7 @@ class WordList
     // other change (words deleted in Settings, say) would look already read, and the next reload would skip it
     void Written(bool inSync)
     {
-        if (inSync) lock (gate) stamp = File.GetLastWriteTimeUtc(path);
+        if (inSync) { var t = File.GetLastWriteTimeUtc(path); lock (gate) stamp = t; }
     }
 
     // Called on the file thread (and once at start)

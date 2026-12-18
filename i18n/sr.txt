@@ -314,3 +314,17 @@ The downloaded file's signature could not be verified — update cancelled.	По
 The new version could not be started. The previous version of KeyFish has been restored.	Нова верзија није могла да се покрене. Враћена је претходна верзија програма KeyFish.
 Suggest fixes	Предлажи исправке
 When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it.	Када KeyFish није сигуран да је реч откуцана у погрешном распореду, реч остаје каква јесте, а поред курсора се приказује њена верзија у другом распореду. Тастер за исправку распореда замењује реч том верзијом.
+Open settings	Отвори подешавања
+Windows spell checking is not installed: {0}	Провера правописа у Windows-у није инсталирана: {0}
+Typos are fixed by the built-in word lists, so fewer of them are.	Словне грешке се исправљају према уграђеним списковима речи, зато ређе.
+Typos in this language are not fixed.	Словне грешке на овом језику се не исправљају.
+To install it: Windows settings → the language → Language options → Basic typing.	Инсталација: подешавања Windows-а → језик → Опције језика → Основно куцање.
+typo: no certain fix	словна грешка: нема поуздане исправке
+typo: a word ended with Enter is not fixed	словна грешка: после тастера Enter реч се не исправља
+typo: the word has a capital letter	словна грешка: реч садржи велико слово
+typo: the window, field or caret position changed	словна грешка: промењен је прозор, поље или положај курсора
+typo: typing went on before the fix	словна грешка: куцање је настављено пре исправке
+Windows has no spell checking for this language	Windows нема проверу правописа за овај језик
+Word variants on a click	Варијанте речи на клик
+A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields.	Клик на погрешно написану реч приказује изнад ње до три варијанте; клик на варијанту замењује реч. Поновни клик на исправну реч приказује сличне речи, а на реч коју је KeyFish исправио — откуцано. Тастер за исправку распореда после такве речи замењује је варијантом. Реч се чита само после клика и не чува се; не ради у пољима за лозинку.
+Don't correct	Не исправљај

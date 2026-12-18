@@ -5,7 +5,7 @@
 # -Perf: KeyFish writes its diagnostics log during the run, a longer text is typed at the end, and the timings of the
 # keyboard hook, the memory and the processor time of both KeyFish processes are shown
 # and, for a scenario that fails, what the log says about it. -Repeat: each scenario that many times, to catch rare failures
-param([string]$Only, [switch]$Perf, [switch]$Big, [int]$Repeat = 1)
+param([string]$Only, [switch]$Perf, [switch]$Big, [switch]$PauseTypos, [int]$Repeat = 1)
 $ErrorActionPreference = 'Stop'
 $userCopy = ''   # the KeyFish to start again at the end, found below
 $root = Split-Path $PSScriptRoot -Parent
@@ -27,7 +27,7 @@ Copy-Item "$PSScriptRoot\pw.html", "$PSScriptRoot\tx.html", "$PSScriptRoot\chat.
 # so a run that was cut short (window closed, power lost) is undone by the next run before it starts.
 # "complete" is written last: without it the copy is unfinished, and the user's own files were never touched
 $files = 'replacements.txt', 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'exclusions.txt', 'no-auto-layouts.txt'
-$regNames = 'Typos', 'StatsTotal', 'UndoCtrlZ', 'QuietFullscreen', 'AutoCorrect', 'QuickKey', 'CorrectionTips', 'Typography', 'Hotkey6', 'IntroShown', 'StatsDays', 'SwitchWhileTyping', 'Hints', 'Sound'
+$regNames = 'Typos', 'StatsTotal', 'UndoCtrlZ', 'QuietFullscreen', 'AutoCorrect', 'QuickKey', 'CorrectionTips', 'Typography', 'Hotkey6', 'IntroShown', 'StatsDays', 'SwitchWhileTyping', 'Hints', 'Sound', 'WordChoices'
 $backupDir = Join-Path $PSScriptRoot 'backup'
 
 # KeyFish's settings in the registry go through reg.exe in a .cmd started by Explorer: when this script runs inside a
@@ -89,7 +89,7 @@ foreach ($f in 'ignored-words.txt', 'learned-words.txt', 'app-layouts.txt', 'no-
 [IO.File]::WriteAllText((Join-Path $data 'exclusions.txt'), "title: KF-off`r`ntitle: KF-hot* = hotkeys`r`n", (New-Object Text.UTF8Encoding $false))
 # QuickKey 1: double Shift; CorrectionTips 2: no first-fix tips over the test windows
 # Hints: a word KeyFish isn't sure of is shown at the caret, and Pause fixes it
-Set-Real ([ordered]@{ Typos = 1; SwitchWhileTyping = 1; UndoCtrlZ = 1; QuietFullscreen = 1; AutoCorrect = 1; QuickKey = 1; Typography = 1; CorrectionTips = 2; Hotkey6 = 196689; IntroShown = 1; Hints = 1; Sound = 0 })   # Hotkey6: Ctrl+Shift+Q converts the clipboard
+Set-Real ([ordered]@{ Typos = 1; SwitchWhileTyping = 1; UndoCtrlZ = 1; QuietFullscreen = 1; AutoCorrect = 1; QuickKey = 1; Typography = 1; CorrectionTips = 2; Hotkey6 = 196689; IntroShown = 1; Hints = 1; Sound = 0; WordChoices = $(if ($PauseTypos) { 1 } else { 0 }) })   # Hotkey6: Ctrl+Shift+Q converts the clipboard
 Get-Process KeyFish -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep -Milliseconds 800
 $debugLog = Join-Path $data 'debug-log.txt'
 if ($Perf) { Set-Content $debugLog '' -Encoding utf8 }
@@ -132,6 +132,14 @@ $tests = @(
   @('quiet in full screen',   'ghbdtn ~~~~',                              'ghbdtn ', 'full'),
   @('undo with Ctrl+Z',       'hello ~~cjkywt ~~~~%z~~~~~~',              'hello cjkywt ', ''),
   @('Ctrl+Z then a letter',   'hello ~~ljvf ~~~~%z~~~~b~~~~',             'hello ljvf b', ''),
+  # The right Ctrl, held as people hold it: the undo's Backspaces must not go as Ctrl+Backspace (whole words erased)
+  @('right Ctrl+Z, held',     'hello ~~vfibyf ~~~~«~~z~~~~~~»~~~~<~~',     'hello vfibyf', ''),
+  @('left Ctrl+Z, held',      'hello ~~ldthm ~~~~[~~z~~~~~~]~~~~<~~',      'hello ldthm', ''),
+  @('right Ctrl+Z, quick',    'hello ~~ujhjl ~~~~«z»~~~~~~<~~',            'hello ujhjl', ''),
+  # Ctrl+Z while the fix is still being typed (Notepad of Windows 11 takes it a key at a time): the fix is undone, not
+  # the app's own undo (which took back all the text)
+  @('Ctrl+Z during the fix',  'hello pfdnhf %z~~~~~~~~~~~~~~~~',           'hello pfdnhf ', 'atonce=14'),
+  @('Ctrl+Z held, during fix', 'hello ntktajy [z~~~~~~~~]~~~~~~~~',        'hello ntktajy ', 'atonce=16'),
   @('hold Ctrl, Z, release',  'hello ~~dtxth ~~~~[z~~~~]~~b~~~~',         'hello dtxth b', ''),
   @('double Shift fixes word', "hello ~~jyf~~!~!$w",                      'hello она', ''),   # three letters: not switched while typing
   @('double Shift undoes fix', "hello ~~rfrfz ~~~~!~!$w",               'hello rfrfz ', ''),   # a word no earlier test sends to Never correct
@@ -276,6 +284,24 @@ $bigTests = @(
   @('x: menu layout',         ('hello~~%a~~' + $m + '}}}}$' + $e),        'руддщ', ''),
   @('x: menu transliterate',  ('privet~~%a~~' + $m + '}}}}}$' + $e),      'привет', '')
 )
+# -PauseTypos: with word variants on (WordChoices), where Pause goes through the words that may have been meant
+if ($PauseTypos) { $tests += @(
+  @('p: wrong word',          "hello ~~recieve~~|$w",                    'hello receive', ''),
+  @('p: second variant',      "hello ~~recieve~~|$w|$w",                 'hello received', ''),
+  @('p: Russian',             "ghbdtn ~~gjekxbnm~~|$w",                  'привет получить', ''),
+  @('p: capital',             "hello ~~^recieve~~|$w",                   'hello Receive', ''),
+  @('p: layout comes first',  "hello ~~jyf~~|$w",                        'hello она', ''),
+  @('p: right word, layout',  "hello ~~house~~|$w",                      'hello рщгыу', ''),
+  @('p: right word, back',    "hello ~~house~~|$w|$w",                   'hello house', ''),
+  @('p: caret at word start', " now~~(~~recieve~~(~~|$w",                   'receive now', ''),
+  @('p: the same, again',     " now~~(~~recieve~~(~~|$w|$w",                  'received now', ''),
+  @('p: caret at the end',    "now recieve~~(~~)~~|$w",                  'now receive', ''),
+  @('p: typing goes on',      "hello ~~recieve~~|$w ~~it ~~~~",          'hello receive it ', ''),
+  @('p: far from right',      "hello ~~porgamrimng~~|$w",                'hello programming', ''),
+  @('p: selected, layout',    "hello recieve~~%a~~|$w",                  'руддщ кусшуму', ''),
+  @('p: round and back',      "hello ~~recieve~~|$w|$w|$w|$w|$w",        'hello recieve', ''),
+  @('p: double Shift',        "hello ~~recieve~~!~!$w",                  'hello receive', '')
+) }
 if ($Big) { $tests += $bigTests }
 if ($Repeat -gt 1) { $tests = @(foreach ($i in 1..$Repeat) { foreach ($t in $tests) { , $t } }) }
 $pass = 0; $total = 0
@@ -309,6 +335,30 @@ foreach ($b in @(@('browser password', 'pw', 'KFPW', 'KFPW:ghbdtn vbh'), @('brow
   $ok = $r -ceq $b[3]; if ($ok) { $pass++ }
   "{0} {1,-24} [{2}]" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $b[0], $r
   Start-Sleep 1
+}
+# -PauseTypos: the bar with variants under real mouse clicks (ClickCheck.exe), in a browser field, a plain text box and RichEdit
+if ($PauseTypos) {
+  $wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
+  & $csc /nologo /codepage:65001 /out:"$bin\ClickCheck.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" "$PSScriptRoot\ClickCheck.cs"
+  if ($LASTEXITCODE -ne 0) { throw "ClickCheck.exe doesn't build" }
+  Copy-Item "$PSScriptRoot\click.html" $bin -Force
+  # Words undone in the typing tests above went to Never correct (неможет): no bar for them, rightly. A clean list here
+  if (Test-Path (Join-Path $data 'ignored-words.txt')) {
+    Get-Process KeyFish -ErrorAction SilentlyContinue | Where-Object Path -eq $app | Stop-Process; Start-Sleep -Milliseconds 800
+    Remove-Item (Join-Path $data 'ignored-words.txt'); explorer.exe $app; Start-Sleep 5
+  }
+  foreach ($kind in 'box', 'rich', 'edge') {
+    if ($Only -and "clicks: $kind" -notlike $Only) { continue }
+    $total++
+    if ($kind -eq 'edge') { $edge = Start-Process msedge.exe -ArgumentList '--inprivate', '--new-window', "$pages/click.html" -PassThru; Start-Sleep 3 }
+    $lines = & "$bin\ClickCheck.exe" $app $kind KeyFishClickTest
+    $failed = $LASTEXITCODE
+    if ($kind -eq 'edge') { Get-Process msedge -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*KeyFishClickTest*' | ForEach-Object { [void]$_.CloseMainWindow() }; Start-Sleep 1 }
+    Assert-Tested
+    if ($failed -eq 0) { $pass++ }
+    "{0} {1,-24} [{2}]" -f $(if ($failed -eq 0) { 'OK  ' } else { 'FAIL' }), "clicks: $kind", ($lines | Select-Object -Last 1)
+    $lines | Where-Object { $failed -ne 0 -or $Perf } | ForEach-Object { "       $_" }
+  }
 }
 "passed: $pass of $total"
 if ($Perf) {

@@ -50,23 +50,87 @@ public class TypoFixer
     readonly SpellService spell;
     public TypoFixer(SpellService spell) { this.spell = spell; }
 
+    // Windows has no spell checker for the language (a Windows component, often not installed on work computers): the
+    // built-in word lists say which words are right. WithoutWindows: for the tests, as if there were none
+    internal bool WithoutWindows = false;
+    // The lists know fewer words than Windows, so a fix must be surer, or rare right words would be spoilt: with these
+    // about as many are as with Windows (under one in a thousand), and a third fewer typos are fixed
+    const double ListsSurerRu = 1.25, ListsSurerEn = 3;
+    LangModel lists;
+
+    bool IsRight(string word, string tag)
+    {
+        if (!WithoutWindows && spell.Has(tag)) return spell.IsRight(word, tag);
+        if (lists == null) return true;
+        if (word.IndexOf('-') > 0) return Hyphened.IsMatch(word);
+        if (lists.Lang == "ru" && Hyphen.IsMatch(word)) return false;   // the lists have these misspellings, too
+        if (lists.Count(word) > 0) return true;
+        if (lists.Lang == "en") return English(word);
+        string plain = word.Replace('ё', 'е');
+        return (plain != word && lists.Count(plain) > 0) || (lists.Lang == "ru" && learned != null && learned.Met(plain) > 0);
+    }
+
+    // The list has fewer forms than the dictionary of Windows: "configurations" is right if "configuration" is
+    static readonly string[] Endings = { "s", "es", "ed", "d", "ing", "er", "ers", "r", "rs", "ly", "'s", "able", "ness", "ment", "ments", "ation", "ations", "ize", "ized", "izes", "izing" },
+        Beginnings = { "un", "re", "dis", "non", "pre", "over", "sub", "multi", "inter" };
+
+    bool English(string word)
+    {
+        foreach (string b in Beginnings) if (word.Length >= b.Length + 4 && word.StartsWith(b, StringComparison.Ordinal) && (lists.Count(word.Substring(b.Length)) > 0 || Stem(word.Substring(b.Length)))) return true;
+        return Stem(word);
+    }
+
+    bool Stem(string word)
+    {
+        foreach (string e in Endings)
+        {
+            int n = word.Length - e.Length;
+            if (n < 3 || !word.EndsWith(e, StringComparison.Ordinal)) continue;
+            string stem = word.Substring(0, n);
+            if (lists.Count(stem) > 0 || (e[0] != 's' && lists.Count(stem + "e") > 0) || (n > 3 && e[0] != 's' && stem[n - 1] == stem[n - 2] && lists.Count(stem.Substring(0, n - 1)) > 0)) return true;
+            if ((e == "es" || e == "ed" || e == "er") && stem[n - 1] == 'i' && lists.Count(stem.Substring(0, n - 1) + "y") > 0) return true;
+        }
+        return false;
+    }
+
+    // For "Why wasn't it corrected?": a word left alone because it is right
+    public bool Right(string word, string tag, LangModel model)
+    {
+        if (model == null || !Knows(model.Lang)) return false;
+        UseLists(tag, model);
+        return Jargon.Contains(word) || IsRight(word, tag);
+    }
+
+    void UseLists(string tag, LangModel model)
+    {
+        lists = !WithoutWindows && spell.Has(tag) ? null : model.Lang == "ru" ? Wide(model) : model;
+    }
+
+    static readonly Regex Hyphened = new Regex("^[а-яё]+-(то|нибудь|либо)$|^из-(за|под)$");
+
+    List<string> Suggestions(string word, string tag)
+    {
+        return !WithoutWindows && spell.Has(tag) ? spell.Suggestions(word, tag) : new List<string>();
+    }
+
     // word: lower case, letters only. null: right as it is, or nothing certain enough
     public string Fix(string word, string tag, LangModel model, LayoutTable layout)
     {
         Limits limits;
         if (model == null || layout == null || word.Length < Shortest || word.Length > 40 || !Known.TryGetValue(model.Lang, out limits)) return null;
         if (!AllLetters(word)) return null;
-        if (Jargon.Contains(word) || Drawn.IsMatch(word) || spell.IsRight(word, tag)) return null;
+        UseLists(tag, model);
+        if (Jargon.Contains(word) || Drawn.IsMatch(word) || IsRight(word, tag)) return null;
         bool russian = model.Lang == "ru";
         var words = russian ? Wide(model) : model;
         if (russian)
         {
             string hyphened = Hyphen.Replace(word, "$1$3-$2$4");
-            if (hyphened != word && spell.IsRight(hyphened, tag)) return hyphened;
+            if (hyphened != word && IsRight(hyphened, tag)) return hyphened;
         }
         // "неможет": the space is missing. Before the prefixes, as "не" is one of them
         int space = !russian || learned == null ? 0 : learned.SpaceIn(word.Replace('ё', 'е'));
-        if (space > 0 && spell.IsRight(word.Substring(0, space), tag) && spell.IsRight(word.Substring(space), tag) && !Capitals(word, spell.Suggestions(word, tag))) return word.Substring(0, space) + " " + word.Substring(space);
+        if (space > 0 && IsRight(word.Substring(0, space), tag) && IsRight(word.Substring(space), tag) && !Capitals(word, Suggestions(word, tag))) return word.Substring(0, space) + " " + word.Substring(space);
         if (russian) foreach (string p in Prefixes) if (word.Length >= p.Length + 4 && word.StartsWith(p, StringComparison.Ordinal) && words.Count(word.Substring(p.Length)) > 0) return null;
         UseLayout(layout);
         int far = word.Length >= TwoSlips ? 2 : 1;
@@ -77,7 +141,7 @@ public class TypoFixer
         Func<string, Candidate> weigh = w => new Candidate { Word = w, Score = limits.Prior * Math.Log(Frequency(words, w, russian) / 3 + 1) - own - Cost(w, word, russian) };
         var found = new List<Candidate>();
         foreach (string w in words.WithinSlips(word, far)) if (AllLetters(w)) found.Add(weigh(w));
-        var suggestions = limits.Suggest ? spell.Suggestions(word, tag) : null;
+        var suggestions = limits.Suggest ? Suggestions(word, tag) : null;
         if (limits.Suggest)
             foreach (string s in suggestions)
             {
@@ -93,15 +157,16 @@ public class TypoFixer
         foreach (var c in found)
         {
             if (best != null && c.Word == best.Word) continue;
-            if (!spell.IsRight(c.Word, tag)) continue;
+            if (!IsRight(c.Word, tag)) continue;
             if (best == null) { best = c; continue; }
             second = c.Score;
             break;
         }
         double lead = best == null ? 0 : best.Score - second;
-        bool certain = best != null && lead >= limits.Lead && best.Score + limits.Alone * Math.Min(lead, 8) >= limits.Floor - limits.PerLetter * Math.Min(word.Length, 12);
+        double over = best == null ? -99 : best.Score + limits.Alone * Math.Min(lead, 8) - limits.Floor + limits.PerLetter * Math.Min(word.Length, 12);
+        bool certain = best != null && lead >= limits.Lead && over >= (lists == null ? 0 : ListsSurerEn);
         if (!certain && word.Length < TwoSlips) return null;
-        if (suggestions == null) suggestions = spell.Suggestions(word, tag);
+        if (suggestions == null) suggestions = Suggestions(word, tag);
         if (Capitals(word, suggestions)) return null;
         if (certain) return British(word, best.Word) ? null : best.Word;
         // A misspelling so common that our list has it ("adress", "occured") scores as a word; Windows has one answer to it
@@ -115,22 +180,10 @@ public class TypoFixer
         return suggestions.Exists(s => string.Equals(s, word, StringComparison.OrdinalIgnoreCase));
     }
 
-    // Russian, where there were corrected typos enough to learn from: the best candidate and whether to take it are both
-    // up to the model (tools\typos). On typos it hadn't seen it mends more than the rule above and spoils fewer right words
-    string ByModel(string word, string tag, LangModel words, int far)
+    // Russian words the typed one may stand for, the likeliest first; lower: Windows' suggestions in lower case
+    List<Candidate> Ranked(string word, List<string> lower, LangModel words, int far, out HashSet<string> names)
     {
-        double sure;
-        string best = Likeliest(word, tag, words, far, out sure);
-        return sure > 0 ? best : null;
-    }
-
-    internal string Likeliest(string word, string tag, LangModel words, int far, out double sure)
-    {
-        sure = -99;
-        var suggestions = spell.Suggestions(word, tag);
-        if (Capitals(word, suggestions)) return null;
-        var lower = suggestions.ConvertAll(s => s.ToLowerInvariant());
-        var names = new HashSet<string>();
+        names = new HashSet<string>();
         foreach (string w in words.WithinSlips(word, far)) if (w != word && AllLetters(w)) names.Add(w);
         foreach (string w in lower)
         {
@@ -149,11 +202,75 @@ public class TypoFixer
             });
         }
         found.Sort((a, b) => b.Score.CompareTo(a.Score));
+        return found;
+    }
+
+    // The words to choose from for a wrong one the user points at, the likeliest first. Empty: the word is right, or
+    // nothing is close. Nothing is replaced without the user's choice, so they needn't be certain
+    public List<string> Variants(string word, string tag, LangModel model, LayoutTable layout, int count, bool evenRight = false)
+    {
+        var list = new List<string>();
+        if (model == null || layout == null || word.Length < Shortest || word.Length > 40 || !Knows(model.Lang) || !AllLetters(word)) return list;
+        UseLists(tag, model);
+        // evenRight: the user says it isn't the word they meant, so right words like it are looked for ("мечтают", "печатают")
+        bool right = Jargon.Contains(word) || IsRight(word, tag);
+        if (right && !evenRight) return list;
+        bool russian = model.Lang == "ru";
+        var words = russian ? Wide(model) : model;
+        UseLayout(layout);
+        string certain = Fix(word, tag, model, layout);   // a missed space or hyphen, too
+        if (certain != null) list.Add(certain);
+        var suggestions = Suggestions(word, tag);
+        var lower = suggestions.ConvertAll(s => s.ToLowerInvariant());
+        int far = !right && word.Length >= 11 ? 4 : !right && word.Length >= 8 ? 3 : word.Length >= TwoSlips ? 2 : 1;   // further than a fix goes: the user decides
+        List<Candidate> found;
+        HashSet<string> names;
+        if (russian && learned != null) found = Ranked(word, lower, words, far, out names);
+        else
+        {
+            found = new List<Candidate>();
+            foreach (string w in words.WithinSlips(word, far))
+                if (w != word && AllLetters(w)) found.Add(new Candidate { Word = w, Score = Known[model.Lang].Prior * Math.Log(Frequency(words, w, russian) / 3 + 1) - Cost(w, word, russian) });
+            found.Sort((a, b) => b.Score.CompareTo(a.Score));
+        }
+        foreach (var c in found)
+        {
+            if (list.Count >= count) break;
+            if (!list.Contains(c.Word) && IsRight(c.Word, tag)) list.Add(c.Word);
+        }
+        // Windows' own suggestions fill what is left
+        foreach (string s in suggestions)
+            if (list.Count < count && s != word && !list.Contains(s) && !list.Contains(s.ToLowerInvariant())) list.Add(s);
+        return list;
+    }
+
+    // Russian, where there were corrected typos enough to learn from: the best candidate and whether to take it are both
+    // up to the model (tools\typos). On typos it hadn't seen it mends more than the rule above and spoils fewer right words
+    string ByModel(string word, string tag, LangModel words, int far)
+    {
+        double sure;
+        string best = Likeliest(word, tag, words, far, out sure);
+        double needed = lists == null ? 0 : ListsSurerRu;
+        // One slip away from a common word, and seen nowhere as a word itself: less certainty will do. That mends 4 to 8 more
+        // slips of the finger in a hundred and spoils about two more right words in ten thousand
+        if (best != null && sure <= needed && sure > needed - 1 && words.Count(best) >= (lists == null ? 300 : 3000) && words.Count(word) == 0 &&
+            learned.Met(word.Replace('\u0451', '\u0435')) == 0 && SpellService.Distance(word, best) == 1) return best;
+        return sure > needed ? best : null;
+    }
+
+    internal string Likeliest(string word, string tag, LangModel words, int far, out double sure)
+    {
+        sure = -99;
+        var suggestions = Suggestions(word, tag);
+        if (Capitals(word, suggestions)) return null;
+        var lower = suggestions.ConvertAll(s => s.ToLowerInvariant());
+        HashSet<string> names;
+        var found = Ranked(word, lower, words, far, out names);
         Candidate best = null;
         double lead = 50;
         foreach (var c in found)
         {
-            if (!spell.IsRight(c.Word, tag)) continue;
+            if (!IsRight(c.Word, tag)) continue;
             if (best == null) { best = c; continue; }
             lead = best.Score - c.Score;
             break;
@@ -408,20 +525,21 @@ public class TypoFixer
     {
         Limits limits;
         if (model == null || keys.Count != typed.Length || keys.Count < HandShortest || keys.Count > 40 || !Known.TryGetValue(model.Lang, out limits)) return null;
+        UseLists(tag, model);
         string best = null;
         double sure = -1;
         for (int marks = 0; marks <= 2 && keys.Count - marks >= HandShortest; marks++)
         {
             if (marks > 0 && char.IsLetter(typed[typed.Length - marks])) break;
             string body = typed.Substring(0, typed.Length - marks);
-            if (spell.IsRight(body.ToLowerInvariant(), tag)) return null;
+            if (IsRight(body.ToLowerInvariant(), tag)) return null;
             for (int hands = 1; hands <= 3; hands++)
                 for (int by = -1; by <= 1; by += 2)
                     foreach (string word in Back(keys, body.Length, hands, by, layout))
                     {
                         long n = model.Count(word);
                         double s = Math.Log(n + 1.0);
-                        if (n == 0 || s <= sure || s < limits.HandCount || !spell.IsRight(word, tag)) continue;
+                        if (n == 0 || s <= sure || s < limits.HandCount || !IsRight(word, tag)) continue;
                         sure = s;
                         best = word + typed.Substring(body.Length);
                     }

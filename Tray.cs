@@ -335,7 +335,7 @@ partial class App
         using (var s = typeof(App).Assembly.GetManifestResourceStream(L.Ru ? "changelog-ru.txt" : "changelog-en.txt"))
             if (s != null) using (var r = new StreamReader(s, Encoding.UTF8)) changes = r.ReadToEnd();
 
-        if (aboutForm != null) { aboutForm.Activate(); return; }
+        if (aboutForm != null) { if (aboutForm.WindowState == FormWindowState.Minimized) aboutForm.WindowState = FormWindowState.Normal; aboutForm.Activate(); return; }
         using (aboutForm = new AboutForm(changes, new List<LayoutTable>(watcher.Layouts.All), Packaged.Yes ? null : updates) { Icon = iconEn })
             aboutForm.ShowDialog(owner);
         aboutForm = null;
@@ -487,6 +487,12 @@ partial class App
                 case "symbols": reason = L.T("в слове цифры или символы", "digits or symbols in the word"); break;
                 case "code": reason = L.T("похоже на ссылку, путь или код", "looks like a link, a path or code"); break;
                 case "unknown": reason = L.T("слово не найдено в словарях раскладок", "the word is not in any layout's dictionary"); break;
+                case "typo-unsure": reason = L.T("опечатка: нет однозначного исправления", "typo: no certain fix"); break;
+                case "typo-enter": reason = L.T("опечатка: после Enter слово не исправляется", "typo: a word ended with Enter is not fixed"); break;
+                case "typo-capital": reason = L.T("опечатка: в слове заглавная буква", "typo: the word has a capital letter"); break;
+                case "typo-moved": reason = L.T("опечатка: сменились окно, поле или позиция курсора", "typo: the window, field or caret position changed"); break;
+                case "typo-typing": reason = L.T("опечатка: набор продолжился до исправления", "typo: typing went on before the fix"); break;
+                case "no-speller": reason = L.T("в Windows нет проверки орфографии для этого языка", "Windows has no spell checking for this language"); break;
                 case "ignored":
                     reason = L.F("«{0}» в списке «Не исправлять»", "\"{0}\" is in Never correct", v.Word);
                     action = L.T("Удалить из «Не исправлять»", "Remove from Never correct");
@@ -619,7 +625,7 @@ partial class App
     void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
         if (e.Reason == SessionSwitchReason.SessionLock || e.Reason == SessionSwitchReason.ConsoleDisconnect || e.Reason == SessionSwitchReason.RemoteDisconnect)
-            try { watcher.ClearMemory(); cycle = null; } catch { }
+            try { watcher.ClearMemory(); cycle = null; ring = null; choices.Clear(); } catch { }
     }
 
     static Icon MakeIcon(string name)

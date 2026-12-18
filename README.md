@@ -19,6 +19,7 @@ A tiny Windows tray app that fixes text typed in the wrong keyboard layout — f
 - **Shift+F3** — cycle the case of selected text, like in Word
 - **Shift+Pause** — transliteration: «Привет» ⇄ "Privet"
 - Typo fixing via Windows spell check (experimental, turn it on in Settings)
+- Word variants on a click: a click on a misspelled word shows up to three variants above it, as on a phone keyboard (turn it on in Settings)
 - **Layout per app:** Telegram always in Russian, VS Code in English — KeyFish switches when you go to the app
 - The tray fish shows the current layout: blue — Latin, orange — another alphabet, or a color of your own per layout; or the tray can show the layout's letters (EN, RU…) instead
 - Optional: **double Shift** or **Caps Lock** fixes the last word, like Pause; the layout shows next to the text cursor for a moment when it changes

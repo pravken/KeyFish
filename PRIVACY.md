@@ -15,6 +15,8 @@ Only the word you are typing and the last few words are kept, in memory, while y
 
 In password fields KeyFish does not correct or remember anything. A separate KeyFish process asks Windows whether the focused field is a password field, and where the text cursor is, to show the layout next to it. It does not read the text, with one exception: if you turn on the diagnostic log yourself (an empty `debug-log.txt` file), it compares the text before the cursor with the correction just typed. That text is not written anywhere.
 
+**Word variants on a click** (off unless you turn it on in Settings). After you click a word in a text field, or press the layout fix key right after a word, KeyFish asks Windows (UI Automation) for that word and up to 48 characters on each side of it, in memory only, to offer variants. Nothing is read without a click or a key press, nothing is read in password fields or in apps you turned off, and nothing is written to disk or sent anywhere. KeyFish remembers the last words it put in place (corrections for up to 10 minutes), in memory, so that a click on one offers the previous word back; locking the computer clears them. "Don't correct" adds the word to the "Never correct" list.
+
 ## What is stored on your computer
 
 Everything below stays on your computer, and you can see and edit it in KeyFish's settings:
@@ -66,6 +68,8 @@ KeyFish исправляет текст, набранный не в той ра�
 Пока вы печатаете, в памяти хранятся только набираемое слово и несколько предыдущих. Они удаляются при щелчке мышью, перемещении курсора или переключении окна. Последние исправления, показанные в меню значка, остаются в памяти до блокировки компьютера, выхода из системы или закрытия KeyFish; этот список можно отключить в настройках.
 
 В полях пароля KeyFish ничего не исправляет и не запоминает. Отдельный процесс KeyFish спрашивает у Windows, является ли поле в фокусе полем пароля, и где находится текстовый курсор, чтобы показать рядом с ним раскладку. Сам текст он не читает, за одним исключением: если вы сами включили журнал диагностики (пустой файл `debug-log.txt`), он сравнивает текст перед курсором с только что напечатанным исправлением. Этот текст никуда не записывается.
+
+**Варианты слова по щелчку** (выключены, пока вы не включите их в настройках). После щелчка по слову в текстовом поле или нажатия клавиши исправления раскладки сразу после слова KeyFish запрашивает у Windows (UI Automation) это слово и до 48 знаков с каждой стороны от него, только в памяти, чтобы предложить варианты. Без щелчка или нажатия клавиши ничего не читается; в полях пароля и в программах, где вы отключили KeyFish, не читается ничего; на диск ничего не записывается и никуда не отправляется. KeyFish помнит в памяти несколько последних поставленных им слов (исправления — до 10 минут), чтобы щелчок по такому слову предлагал вернуть прежнее; при блокировке компьютера они удаляются. Кнопка «Не исправлять» добавляет слово в список «Не исправлять».
 
 ## Что хранится на компьютере
 

@@ -314,3 +314,17 @@ The downloaded file's signature could not be verified — update cancelled.	No s
 The new version could not be started. The previous version of KeyFish has been restored.	No se pudo iniciar la nueva versión. Se ha restaurado la versión anterior de KeyFish.
 Suggest fixes	Sugerir correcciones
 When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it.	Cuando KeyFish no está seguro de que una palabra se escribió en la distribución incorrecta, la palabra se deja como está y junto al cursor se muestra su versión en la otra distribución. La tecla de corrección de la distribución sustituye la palabra por esa versión.
+Open settings	Abrir configuración
+Windows spell checking is not installed: {0}	La revisión ortográfica de Windows no está instalada: {0}
+Typos are fixed by the built-in word lists, so fewer of them are.	Las erratas se corrigen con las listas de palabras integradas, por eso con menos frecuencia.
+Typos in this language are not fixed.	Las erratas en este idioma no se corrigen.
+To install it: Windows settings → the language → Language options → Basic typing.	Instalación: configuración de Windows → el idioma → Opciones de idioma → Escritura básica.
+typo: no certain fix	errata: no hay una corrección segura
+typo: a word ended with Enter is not fixed	errata: una palabra terminada con Intro no se corrige
+typo: the word has a capital letter	errata: la palabra tiene una mayúscula
+typo: the window, field or caret position changed	errata: cambió la ventana, el campo o la posición del cursor
+typo: typing went on before the fix	errata: se siguió escribiendo antes de la corrección
+Windows has no spell checking for this language	Windows no tiene revisión ortográfica para este idioma
+Word variants on a click	Variantes de una palabra al hacer clic
+A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields.	Un clic en una palabra mal escrita muestra encima hasta tres variantes; un clic en una variante reemplaza la palabra. Un segundo clic en una palabra correcta muestra palabras parecidas; en una palabra corregida por KeyFish, lo que se escribió. La tecla de corrección de distribución justo después de esa palabra la reemplaza por una variante. La palabra solo se lee tras un clic y no se guarda; no funciona en campos de contraseña.
+Don't correct	No corregir

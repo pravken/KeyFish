@@ -7,11 +7,14 @@ using System.Runtime.InteropServices.ComTypes;
 public class SpellService
 {
     readonly Dictionary<string, ISpellChecker> checkers = new Dictionary<string, ISpellChecker>();
-    readonly ISpellCheckerFactory factory;
+    readonly Dictionary<string, int> missedAt = new Dictionary<string, int>();
+    ISpellCheckerFactory factory;
 
-    public SpellService()
+    public SpellService() { factory = NewFactory(); }
+
+    static ISpellCheckerFactory NewFactory()
     {
-        factory = (ISpellCheckerFactory)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("7AB36653-1796-484B-BDFA-E74F1DB7C1DC")));
+        return (ISpellCheckerFactory)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("7AB36653-1796-484B-BDFA-E74F1DB7C1DC")));
     }
 
     public bool IsSupported(string lang)
@@ -24,13 +27,18 @@ public class SpellService
     ISpellChecker Get(string lang)
     {
         ISpellChecker c;
-        if (!checkers.TryGetValue(lang, out c))
+        // One that was missing may have been installed since: asked again every half minute
+        if (!checkers.TryGetValue(lang, out c) || (c == null && unchecked(Environment.TickCount - missedAt[lang]) > 30000))
         {
+            if (checkers.ContainsKey(lang)) factory = NewFactory();
             c = IsSupported(lang) ? factory.CreateSpellChecker(lang) : null;
             checkers[lang] = c;
+            missedAt[lang] = Environment.TickCount;
         }
         return c;
     }
+
+    public bool Has(string lang) { return Get(lang) != null; }
 
     // Right as it is written. British spellings are right too, where Windows has that dictionary. Without a checker for
     // the language nobody can tell, so any word is

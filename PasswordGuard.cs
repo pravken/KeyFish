@@ -190,7 +190,7 @@ class PasswordGuardClient
     // for the answer, so the guard doesn't sit out the rest of its pause after the last check (see CheckFocus)
     public void RequestCheck(bool urgent = false)
     {
-        if (unansweredSince == 0) unansweredSince = GuardClock.Now | 1;
+        if (unansweredSince == 0) unansweredSince = GuardClock.Stamp();   // Stamp, as the guard's answer: "| 1" made an answer in the same millisecond look older than the question
         try { signal.Set(); if (urgent) this.urgent.Set(); } catch { }
     }
 
@@ -288,8 +288,11 @@ class PasswordGuardClient
                 answeredSinceStart = false;
                 if (guard != null) guard.Dispose();   // the one that exited
                 guard = Process.Start(info);
-                guard.EnableRaisingEvents = true;
                 guard.Exited += (s, e) => Restart();
+                guard.EnableRaisingEvents = true;
+                // A question asked before (the one a stuck guard left unanswered) goes to the new guard, which
+                // otherwise waits for the next key and is taken for stuck again
+                if (unansweredSince != 0) { unansweredSince = GuardClock.Stamp(); try { signal.Set(); } catch { } }
             }
             catch { ScheduleStart(30000); }
         }

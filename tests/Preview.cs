@@ -114,6 +114,8 @@ static class Preview
         // "accent=RRGGBB": that accent color instead of the one Windows has (screenshots for the Store)
         foreach (string a in args)
             if (a.StartsWith("accent=")) Theme.Accent = Color.FromArgb(unchecked((int)0xFF000000) | Convert.ToInt32(a.Substring(7), 16));
+        // "nospeller": as if Windows had no Russian spell checker
+        if (Array.IndexOf(args, "nospeller") >= 0) ((Dictionary<string, string>)typeof(KeyboardWatcher).GetField("SpellTags", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null))["ru"] = "xx-XX";
         // "nologo": the look without its fish (Settings → The fish in the look's style off)
         if (Array.IndexOf(args, "nologo") >= 0) Theme.SkinLogo = false;
         if (args[0] == "icons") { Icons(args[1]); return; }

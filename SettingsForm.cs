@@ -13,6 +13,7 @@ class SettingsForm : Form
 {
     public bool SwitchWhileTyping = true;
     public bool Hints;
+    public bool WordChoices;
     public bool AutoCorrect, Typos, QuietFullscreen, UndoCtrlZ, LayoutColor, Autostart, CheckUpdates, LayoutBadge, RecentMenu, Sound, TrayLetters, Typography;
     public string BackupDir;             // where KeyFish keeps copies of the settings made before each save
     public Action<IWin32Window> OpenAbout;   // the About window, which otherwise opens only from the tray menu
@@ -74,6 +75,7 @@ class SettingsForm : Form
     NavList nav;
     Panel content;
 
+    ToggleSwitch tChoices;
     ToggleSwitch tAuto, tEarly, tHints, tTypos, tQuiet, tCtrlZ, tColor, tAutostart, tUpdates, tBadge, tRecent, tSound, tLetters, tTypography;
     DropDown cbLanguage, cbScale, cbTheme, cbQuickKey;
     ToggleSwitch tHoliday, tSkinLogo, tSkinSound, tSnow;
@@ -1162,6 +1164,8 @@ class SettingsForm : Form
         Row(page, ref y, L.T("Исправлять опечатки", "Fix typos"),
             L.T("Экспериментальная функция. Использует проверку орфографии Windows: пирвет → привет.", "Experimental. Uses Windows spell checking: recieve → receive."), tTypos = Toggle(Typos),
             Typing(typoTyped, typoWord));
+        SpellerRows(page, ref y);
+        ChoicesRows(page, ref y);
         Row(page, ref y, L.T("Типографика", "Typography"),
             L.T("Дефис между словами заменяется тире, три точки — многоточием, (c) (r) (tm) — символами © ® ™.",
                 "A hyphen between words is replaced with a dash, three dots with an ellipsis, (c) (r) (tm) with © ® ™."), tTypography = Toggle(Typography),
@@ -1172,6 +1176,33 @@ class SettingsForm : Form
             Typing(sampleTyped, sampleWord, true));
         Row(page, ref y, L.T("Не исправлять в играх и полноэкранных программах", "Don't correct in games and full-screen apps"), null, tQuiet = Toggle(QuietFullscreen));
         return End(page, y);
+    }
+
+    // The bar with variants of a word
+    void ChoicesRows(Control page, ref int y)
+    {
+        Row(page, ref y, L.T("Варианты слова по щелчку", "Word variants on a click"),
+            L.T("Щелчок по слову с ошибкой показывает над ним до трёх вариантов; щелчок по варианту заменяет слово. Повторный щелчок по верному слову показывает похожие слова, по исправленному KeyFish слову — набранное. Клавиша исправления раскладки после такого слова заменяет его вариантом. Слово читается только после щелчка и не сохраняется; в полях пароля не работает.",
+                "A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields."),
+            tChoices = Toggle(WordChoices));
+    }
+
+    // The languages Windows has no spell checker for: what that means for typos, and a button to where it is installed.
+    // KeyFish can't install it: that takes an administrator
+    void SpellerRows(Control page, ref int y)
+    {
+        var missing = KeyboardWatcher.WithoutSpeller(InstalledLayouts);
+        foreach (bool own in new[] { true, false })
+        {
+            var layouts = missing.Where(t => TypoFixer.Knows(t.Lang) == own).ToList();
+            if (layouts.Count == 0) continue;
+            var button = new RoundButton { Text = L.T("Открыть параметры", "Open settings"), Size = new Size(190, 32) };
+            button.Click += (s, e) => { try { Process.Start("ms-settings:regionlanguage"); } catch { } };
+            Row(page, ref y, L.F("Проверка орфографии Windows не установлена: {0}", "Windows spell checking is not installed: {0}", string.Join(", ", layouts.Select(TagOf).Distinct())),
+                (own ? L.T("Опечатки исправляются по встроенным спискам слов, поэтому реже.", "Typos are fixed by the built-in word lists, so fewer of them are.")
+                     : L.T("Опечатки на этом языке не исправляются.", "Typos in this language are not fixed.")) + " " +
+                L.T("Установка: параметры Windows → нужный язык → «Языковые параметры» → «Базовый ввод».", "To install it: Windows settings → the language → Language options → Basic typing."), button);
+        }
     }
 
     // Layouts KeyFish switches to by itself: all by default; one can be left to hand fixes only
@@ -1706,6 +1737,36 @@ class SettingsForm : Form
         return page;
     }
 
+    // KeyFish changed a word list while the window is open (a fix undone, a word converted by hand): the same change in
+    // the window. before: the file as the window knew it, now: as it is. What the user changed here meanwhile stays
+    public void TakeWords(bool never, string before, string now)
+    {
+        var grid = never ? gridIgnored : gridLearned;
+        if (grid == null || grid.IsDisposed) return;
+        var was = new HashSet<string>(Lines(before).Select(w => global::WordList.Normalize(w)));
+        var isNow = new HashSet<string>(Lines(now).Select(w => global::WordList.Normalize(w)));
+        bool wasBuilding = building;
+        building = true;   // nothing to apply: the files already have it
+        try
+        {
+            foreach (var row in grid.Rows.Cast<DataGridViewRow>().ToList())
+            {
+                string w = (string)row.Cells[0].Value;
+                if (was.Contains(w) && !isNow.Contains(w)) grid.Rows.Remove(row);
+            }
+            var shown = new HashSet<string>(grid.Rows.Cast<DataGridViewRow>().Select(r => (string)r.Cells[0].Value));
+            foreach (string w in isNow) if (w.Length > 0 && !was.Contains(w) && shown.Add(w)) grid.Rows.Add(w);
+            // Already in the files: not a change of the user's to apply on closing. A list the user changed and
+            // didn't apply yet stays a change
+            string old = never ? Ignored : Learned;
+            string now2 = string.Join("\r\n", grid.Rows.Cast<DataGridViewRow>().Select(r => (string)r.Cells[0].Value)) + "\r\n";
+            if (never) Ignored = now2; else Learned = now2;
+            string key = "\n" + (never ? "ignored-words.txt" : "learned-words.txt") + "=";
+            if (applied != null && old != null) applied = applied.Replace(key + old, key + now2);
+        }
+        finally { building = wasBuilding; }
+    }
+
     DataGridView WordList(Panel page, Point at, int width, string title, string words)
     {
         var card = new Card { Location = at, Size = new Size(width, content.Height - at.Y - 12) };
@@ -1806,7 +1867,7 @@ class SettingsForm : Form
     {
         var v = new Dictionary<string, int>
         {
-            { "AutoCorrect", AutoCorrect ? 1 : 0 }, { "Typos", Typos ? 1 : 0 }, { "QuietFullscreen", QuietFullscreen ? 1 : 0 }, { "SwitchWhileTyping", SwitchWhileTyping ? 1 : 0 },
+            { "AutoCorrect", AutoCorrect ? 1 : 0 }, { "Typos", Typos ? 1 : 0 }, { "WordChoices", WordChoices ? 1 : 0 }, { "QuietFullscreen", QuietFullscreen ? 1 : 0 }, { "SwitchWhileTyping", SwitchWhileTyping ? 1 : 0 },
             { "Hints", Hints ? 1 : 0 },
             { "UndoCtrlZ", UndoCtrlZ ? 1 : 0 }, { "LayoutColor", LayoutColor ? 1 : 0 }, { "CheckUpdates", CheckUpdates ? 1 : 0 },
             { "LayoutBadge", LayoutBadge ? 1 : 0 }, { "RecentMenu", RecentMenu ? 1 : 0 }, { "QuickKey", QuickKey }, { "Sound", Sound ? 1 : 0 }, { "Typography", Typography ? 1 : 0 },
@@ -1877,7 +1938,7 @@ class SettingsForm : Form
         if (files.TryGetValue("layout-colors.txt", out text)) LayoutColors = global::LayoutColors.Parse(text.Trim());
         if (files.TryGetValue("sounds.txt", out text)) SoundMap = Sounds.Parse(text);
         Func<string, bool, bool> flag = (name, current) => { int v; return values.TryGetValue(name, out v) ? v != 0 : current; };
-        AutoCorrect = flag("AutoCorrect", AutoCorrect); Typos = flag("Typos", Typos); QuietFullscreen = flag("QuietFullscreen", QuietFullscreen); SwitchWhileTyping = flag("SwitchWhileTyping", SwitchWhileTyping);
+        AutoCorrect = flag("AutoCorrect", AutoCorrect); Typos = flag("Typos", Typos); WordChoices = flag("WordChoices", WordChoices); QuietFullscreen = flag("QuietFullscreen", QuietFullscreen); SwitchWhileTyping = flag("SwitchWhileTyping", SwitchWhileTyping);
         Hints = flag("Hints", Hints);
         UndoCtrlZ = flag("UndoCtrlZ", UndoCtrlZ); LayoutColor = flag("LayoutColor", LayoutColor); CheckUpdates = flag("CheckUpdates", CheckUpdates);
         LayoutBadge = flag("LayoutBadge", LayoutBadge); RecentMenu = flag("RecentMenu", RecentMenu); Sound = flag("Sound", Sound); Typography = flag("Typography", Typography);
@@ -1909,6 +1970,7 @@ class SettingsForm : Form
     {
         AutoCorrect = tAuto.Checked;
         Typos = tTypos.Checked;
+        WordChoices = tChoices.Checked;
         QuietFullscreen = tQuiet.Checked;
         SwitchWhileTyping = tEarly.Checked;
         Hints = tHints.Checked;
@@ -2286,9 +2348,13 @@ static class Importer
     static string[] ReadLines(string path)
     {
         byte[] bytes;
-        try { bytes = System.IO.File.ReadAllBytes(path); }
+        try
+        {
+            if (new System.IO.FileInfo(path).Length > 5 * 1024 * 1024) return null;   // not a list of replacements: not read at all
+            bytes = System.IO.File.ReadAllBytes(path);
+        }
         catch { return null; }
-        if (bytes.Length > 5 * 1024 * 1024) return null;   // not a list of replacements
+        if (bytes.Length > 5 * 1024 * 1024) return null;
         string text;
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
         else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) text = Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
@@ -2307,7 +2373,7 @@ static class SettingsArchive
 {
     public static readonly string[] Values =
     {
-        "AutoCorrect", "Typos", "QuietFullscreen", "SwitchWhileTyping", "Hints", "UndoCtrlZ", "LayoutColor", "CheckUpdates", "LayoutBadge", "RecentMenu", "QuickKey", "Sound", "TrayLetters", "Typography",
+        "AutoCorrect", "Typos", "WordChoices", "QuietFullscreen", "SwitchWhileTyping", "Hints", "UndoCtrlZ", "LayoutColor", "CheckUpdates", "LayoutBadge", "RecentMenu", "QuickKey", "Sound", "TrayLetters", "Typography",
         "Language", "UiScale", "Theme", "Holiday", "Skin", "SkinLogo", "SkinSound", "Snow", "CustomAccent", "CustomWindow", "Hotkey1", "Hotkey2", "Hotkey3", "Hotkey4", "Hotkey5", "Hotkey6", "Hotkey7", "Hotkey8", "Hotkey9", "Hotkey10"
     };
     static readonly string[] FileNames = { "replacements.txt", "exclusions.txt", "ignored-words.txt", "learned-words.txt", "app-layouts.txt", "no-auto-layouts.txt", "layout-colors.txt", "sounds.txt" };

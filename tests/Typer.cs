@@ -8,7 +8,7 @@ using System.Windows.Forms;
 // End-to-end typing test: opens its own window, types a script with real keystrokes and saves the resulting text.
 // Usage: Typer.exe <output file> <script> [full]
 // Script: letters and ; . , - are keys, ' ' space, '<' Backspace, '#' CapsLock, '|' Pause, '~' a 60 ms pause,
-// '^x' Shift+x, '%x' Ctrl+x, '*x' Alt+x, '[' hold Ctrl, ']' release Ctrl, '!' a tap of Shift alone, '=' the =/+ key,
+// '^x' Shift+x, '%x' Ctrl+x, '*x' Alt+x, '[' hold Ctrl, ']' release Ctrl, '«' hold the right Ctrl, '»' release it, '!' a tap of Shift alone, '=' the =/+ key,
 // '@' F2, '&' F3, '/' the /? key, '(' Home, ')' End, '{' Up (the navigation keys, not the numpad's).
 // '+' hold Shift, '?' release it, '>' the volume a step down and up.
 // For KeyFish's own menu, which takes the focus: '_' a 60 ms pause, '}' Down, '$' Enter, '`' Esc — these go on while
@@ -61,6 +61,8 @@ static class Typer
             if (c == '*') { alt = true; continue; }
             if (c == '[') { steps.Enqueue(() => keybd_event(0x11, 0, 0, UIntPtr.Zero)); continue; }
             if (c == ']') { steps.Enqueue(() => keybd_event(0x11, 0, 2, UIntPtr.Zero)); continue; }
+            if (c == '«') { steps.Enqueue(() => keybd_event(0xA3, 0x1D, 1, UIntPtr.Zero)); continue; }       // the right Ctrl: extended
+            if (c == '»') { steps.Enqueue(() => keybd_event(0xA3, 0x1D, 1 | 2, UIntPtr.Zero)); continue; }
             if (c == '~') { steps.Enqueue(() => { }); continue; }
             if (c == '!') { steps.Enqueue(() => Key(0x10)); continue; }
             if (c == '+') { steps.Enqueue(() => keybd_event(0x10, 0, 0, UIntPtr.Zero)); continue; }
