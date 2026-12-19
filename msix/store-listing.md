@@ -82,10 +82,11 @@ keyboard layout; wrong layout; layout switcher; auto switch layout; transliterat
 
 **What's new in this version**
 
-• Typo fixing finds more Russian typos and changes right words less often
-• Missed spaces and hyphens in Russian words are fixed
-• Volume and other media keys no longer get in the way of fixes
-• A fix you erased and typed over is not repeated
+• Word variants on a click: a click on a misspelled word shows up to three variants (turn it on in Settings)
+• Typos are fixed without Windows spell checking too, by the built-in word lists
+• Ctrl+Z, left or right, undoes a fix reliably and no longer erases typed text
+• KeyFish says when Windows spell checking for a language is not installed and uses it once installed, without a restart
+• Clipboard contents marked by a password manager are not read
 
 **Short description**
 
@@ -138,10 +139,11 @@ KeyFish бесплатна, исходный код открыт.
 
 **Что нового в этой версии**
 
-• Исправление опечаток находит больше русских опечаток и реже меняет правильные слова
-• Исправляются пропущенные пробелы и дефисы в русских словах
-• Клавиши громкости и другие мультимедийные клавиши больше не сбивают исправления
-• Исправление, стёртое и набранное заново по-своему, не повторяется
+• Варианты слова по клику: клик по слову с ошибкой показывает до трёх вариантов (включается в настройках)
+• Опечатки исправляются и без проверки орфографии Windows, по встроенным спискам слов
+• Ctrl+Z, левый и правый, надёжно отменяет исправление и больше не стирает набранный текст
+• KeyFish сообщает, если проверка орфографии Windows для языка не установлена, и начинает её использовать после установки без перезапуска
+• Содержимое буфера обмена, помеченное менеджером паролей, не читается
 
 **Краткое описание**
 
@@ -194,10 +196,11 @@ KeyFish безкоштовна, вихідний код відкритий.
 
 **What's new in this version**
 
-• Виправлення одруків знаходить більше російських одруків і рідше змінює правильні слова
-• Виправляються пропущені пробіли та дефіси в російських словах
-• Клавіші гучності та інші мультимедійні клавіші більше не заважають виправленням
-• Виправлення, яке ви стерли й набрали по-своєму, не повторюється
+• Варіанти слова за клацанням: клацання по слову з помилкою показує до трьох варіантів (вмикається в налаштуваннях)
+• Одруки виправляються й без перевірки орфографії Windows, за вбудованими списками слів
+• Ctrl+Z, лівий і правий, надійно скасовує виправлення й більше не стирає набраний текст
+• KeyFish повідомляє, якщо перевірку орфографії Windows для мови не встановлено, і починає її використовувати після встановлення без перезапуску
+• Вміст буфера обміну, позначений менеджером паролів, не читається
 
 **Short description**
 
@@ -250,10 +253,11 @@ KeyFish бясплатная, зыходны код адкрыты.
 
 **What's new in this version**
 
-• Выпраўленне памылак друку знаходзіць больш рускіх памылак і радзей змяняе правільныя словы
-• Выпраўляюцца прапушчаныя прабелы і злучкі ў рускіх словах
-• Клавішы гучнасці і іншыя мультымедыйныя клавішы больш не перашкаджаюць выпраўленням
-• Выпраўленне, якое вы сцерлі і набралі па-свойму, не паўтараецца
+• Варыянты слова па пстрычцы: пстрычка па слове з памылкай паказвае да трох варыянтаў (уключаецца ў наладах)
+• Памылкі друку выпраўляюцца і без праверкі правапісу Windows, па ўбудаваных спісах слоў
+• Ctrl+Z, левы і правы, надзейна адмяняе выпраўленне і больш не сцірае набраны тэкст
+• KeyFish паведамляе, калі праверка правапісу Windows для мовы не ўсталявана, і пачынае яе выкарыстоўваць пасля ўсталявання без перазапуску
+• Змесціва буфера абмену, пазначанае менеджарам пароляў, не чытаецца
 
 **Short description**
 
@@ -306,10 +310,11 @@ Tastaturlayout; falsches Layout; Layout wechseln; automatischer Layoutwechsel; T
 
 **What's new in this version**
 
-• Die Tippfehlerkorrektur findet mehr russische Tippfehler und ändert seltener richtige Wörter
-• Fehlende Leerzeichen und Bindestriche in russischen Wörtern werden ergänzt
-• Lautstärke- und andere Medientasten stören Korrekturen nicht mehr
-• Eine gelöschte und überschriebene Korrektur wird nicht wiederholt
+• Wortvarianten per Klick: Ein Klick auf ein falsch geschriebenes Wort zeigt bis zu drei Varianten (in den Einstellungen einschalten)
+• Tippfehler werden auch ohne die Windows-Rechtschreibprüfung korrigiert, anhand integrierter Wortlisten
+• Strg+Z, links oder rechts, macht eine Korrektur zuverlässig rückgängig und löscht keinen getippten Text mehr
+• KeyFish meldet, wenn die Windows-Rechtschreibprüfung für eine Sprache nicht installiert ist, und nutzt sie nach der Installation ohne Neustart
+• Von einem Passwort-Manager markierte Inhalte der Zwischenablage werden nicht gelesen
 
 **Short description**
 
@@ -362,10 +367,11 @@ układ klawiatury; zły układ klawiatury; przełącznik układu; automatyczna z
 
 **What's new in this version**
 
-• Poprawianie literówek znajduje więcej rosyjskich literówek i rzadziej zmienia poprawne słowa
-• Uzupełniane są brakujące spacje i łączniki w rosyjskich słowach
-• Klawisze głośności i inne klawisze multimedialne nie przeszkadzają już w poprawkach
-• Poprawka usunięta i wpisana po swojemu nie jest powtarzana
+• Warianty słowa po kliknięciu: kliknięcie słowa z błędem pokazuje do trzech wariantów (włącza się w ustawieniach)
+• Literówki są poprawiane także bez sprawdzania pisowni Windows, według wbudowanych list słów
+• Ctrl+Z, lewy i prawy, niezawodnie cofa poprawkę i nie usuwa już wpisanego tekstu
+• KeyFish informuje, gdy sprawdzanie pisowni Windows dla języka nie jest zainstalowane, i zaczyna z niego korzystać po instalacji bez ponownego uruchamiania
+• Zawartość schowka oznaczona przez menedżer haseł nie jest odczytywana
 
 **Short description**
 
@@ -418,10 +424,11 @@ KeyFish је бесплатан и отвореног кода.
 
 **What's new in this version**
 
-• Исправљање словних грешака налази више руских грешака и ређе мења исправне речи
-• Исправљају се изостављени размаци и цртице у руским речима
-• Тастери за јачину звука и други мултимедијални тастери више не ометају исправке
-• Исправка коју сте обрисали и откуцали по своме не понавља се
+• Варијанте речи на клик: клик на реч са грешком приказује до три варијанте (укључује се у подешавањима)
+• Словне грешке се исправљају и без провере правописа у Windows-у, према уграђеним листама речи
+• Ctrl+Z, леви и десни, поуздано поништава исправку и више не брише откуцани текст
+• KeyFish обавештава када провера правописа у Windows-у за језик није инсталирана и почиње да је користи после инсталације без поновног покретања
+• Садржај оставе који је означио менаџер лозинки не чита се
 
 **Short description**
 
@@ -474,10 +481,11 @@ disposition clavier; mauvaise disposition; changer de disposition; changement au
 
 **What's new in this version**
 
-• La correction des fautes de frappe trouve plus de fautes en russe et modifie moins souvent des mots justes
-• Les espaces et traits d'union oubliés dans les mots russes sont corrigés
-• Les touches de volume et autres touches multimédias ne gênent plus les corrections
-• Une correction effacée et retapée à votre façon n'est pas répétée
+• Variantes de mot au clic : un clic sur un mot mal orthographié affiche jusqu'à trois variantes (à activer dans les paramètres)
+• Les fautes de frappe sont aussi corrigées sans le correcteur orthographique de Windows, grâce aux listes de mots intégrées
+• Ctrl+Z, gauche ou droit, annule une correction de façon fiable et n'efface plus le texte saisi
+• KeyFish signale quand le correcteur orthographique de Windows n'est pas installé pour une langue et l'utilise dès son installation, sans redémarrage
+• Le contenu du presse-papiers marqué par un gestionnaire de mots de passe n'est pas lu
 
 **Short description**
 
@@ -530,10 +538,11 @@ distribución de teclado; distribución incorrecta; cambiar distribución; cambi
 
 **What's new in this version**
 
-• La corrección de erratas encuentra más erratas en ruso y cambia con menos frecuencia palabras correctas
-• Se corrigen los espacios y guiones omitidos en palabras rusas
-• Las teclas de volumen y otras teclas multimedia ya no interfieren con las correcciones
-• Una corrección borrada y reescrita a su manera no se repite
+• Variantes de palabra con un clic: un clic en una palabra mal escrita muestra hasta tres variantes (se activa en Configuración)
+• Las erratas se corrigen también sin el corrector ortográfico de Windows, con las listas de palabras integradas
+• Ctrl+Z, izquierdo o derecho, deshace una corrección de forma fiable y ya no borra el texto escrito
+• KeyFish avisa cuando el corrector ortográfico de Windows para un idioma no está instalado y lo usa en cuanto se instala, sin reiniciar
+• No se lee el contenido del portapapeles marcado por un gestor de contraseñas
 
 **Short description**
 
