@@ -1604,6 +1604,198 @@ static class Pictures
 
     public const int BadgeLength = 4800, BadgeRest = 3800;   // rest: the tag of the layout switched to
 
+    // ---------- the layout switched while typing ----------
+
+    const int EarlyPause = 400;   // the typing waits a moment while the layout is switched
+
+    static int EarlyAt(int letter, int after) { return Start + letter * Letter + (letter >= after ? EarlyPause : 0); }
+    static int EarlyAfter(string typed, string fixedWord) { return Math.Max(1, Math.Min(4, Math.Min(typed.Length, fixedWord.Length) - 1)); }
+
+    public static int EarlyLength(string typed) { return FixAt(typed) + EarlyPause + 3000; }
+    public static int EarlyRest(string typed) { return EarlyLength(typed) - 1800; }
+
+    // The first letters are typed in the wrong layout; after the fourth the beginning turns into the right one
+    // (it flashes in the accent color) and the rest of the word is typed in it; then selected and deleted
+    public static void Early(Graphics g, RectangleF r, int ms, string typed, string fixedWord)
+    {
+        var box = Box(g, r);
+        var inner = new RectangleF(box.X + Theme.S(5), box.Y, box.Width - Theme.S(10), box.Height);
+        int n = Math.Min(typed.Length, fixedWord.Length), after = EarlyAfter(typed, fixedWord);
+        int switchAt = EarlyAt(after - 1, after) + 150, end = EarlyLength(typed), selectAt = end - 1700, deleteAt = end - 1000;
+        int letters = 0;
+        while (letters < n && ms >= EarlyAt(letters, after)) letters++;
+        float mix = Ease(ms, switchAt, 300);
+        var fixedColor = Theme.Blend(Theme.AccentFill, Theme.Text, Ease(ms, switchAt + 450, 600));
+        string before = typed.Substring(0, Math.Min(letters, after)), now = fixedWord.Substring(0, letters);
+        string word = ms >= deleteAt ? "" : mix > 0.5f ? now : before;
+        float wordWidth = Width(g, word);
+
+        float sel = ms >= deleteAt ? 0 : Ease(ms, selectAt, 300);
+        if (sel > 0)
+            using (var b = new SolidBrush(Theme.SelectionBack))
+                g.FillRectangle(b, inner.X + wordWidth * (1 - sel), box.Y + box.Height * 0.2f, wordWidth * sel + Theme.S(1), box.Height * 0.6f);
+        if (ms < deleteAt)
+        {
+            if (mix <= 0) Text(g, before, inner, 1, Theme.Text);
+            else if (mix >= 1) Text(g, now, inner, 1, fixedColor);
+            else { Text(g, before, inner, 1 - mix, Theme.Text); Text(g, now, inner, mix, fixedColor); }
+        }
+        if (sel <= 0 && CaretOn(ms, ms >= Start && ms < EarlyAt(n - 1, after) + 300)) Caret(g, box, inner.X + wordWidth);
+    }
+
+    // ---------- the suggestion at the caret ----------
+
+    public static int HintLength(string typed) { return FixAt(typed) + 2200 + 3000; }
+    public static int HintRest(string typed) { return HintLength(typed) - 1800; }
+
+    // The word is typed and left as it is; the other layout's version shows next to the caret; the layout fix key
+    // replaces the word with it; then the word is selected and deleted
+    public static void Hint(Graphics g, RectangleF r, int ms, string typed, string fixedWord, string key)
+    {
+        var box = Box(g, r);
+        var inner = new RectangleF(box.X + Theme.S(5), box.Y, box.Width - Theme.S(10), box.Height);
+        int shownAt = FixAt(typed), keyAt = shownAt + 1300, end = HintLength(typed);
+        int selectAt = end - 1700, deleteAt = end - 1000;
+        int letters = ms < Start ? 0 : Math.Min(typed.Length, (ms - Start) / Letter + 1);
+        string sofar = typed.Substring(0, letters);
+        float mix = Ease(ms, keyAt + 250, 300);
+        var fixedColor = Theme.Blend(Theme.AccentFill, Theme.Text, Ease(ms, keyAt + 750, 600));
+        string word = ms >= deleteAt ? "" : mix > 0.5f ? fixedWord : sofar;
+        float wordWidth = Width(g, word);
+
+        float sel = ms >= deleteAt ? 0 : Ease(ms, selectAt, 300);
+        if (sel > 0)
+            using (var b = new SolidBrush(Theme.SelectionBack))
+                g.FillRectangle(b, inner.X + wordWidth * (1 - sel), box.Y + box.Height * 0.2f, wordWidth * sel + Theme.S(1), box.Height * 0.6f);
+        if (ms < deleteAt)
+        {
+            if (mix <= 0) Text(g, sofar, inner, 1, Theme.Text);
+            else if (mix >= 1) Text(g, fixedWord, inner, 1, fixedColor);
+            else { Text(g, sofar, inner, 1 - mix, Theme.Text); Text(g, fixedWord, inner, mix, fixedColor); }
+        }
+
+        // The suggestion: a small frame after the caret, gone once the word is replaced
+        float t = Math.Min(Ease(ms, shownAt, 250), 1 - Ease(ms, keyAt + 200, 250));
+        if (t > 0)
+        {
+            float x = inner.X + Width(g, typed) + Theme.S(5);
+            var size = g.MeasureString(fixedWord, KeyFont);
+            float h = box.Height - Theme.S(8), w = size.Width + Theme.S(2);
+            var tag = new RectangleF(x, box.Y + (box.Height - h) / 2 + h * (1 - t) * 0.3f, w, h);
+            int a = (int)(255 * t);
+            using (var path = Theme.Rounded(tag, Theme.S(3)))
+            {
+                using (var b = new SolidBrush(Color.FromArgb(a, Theme.Hover))) g.FillPath(b, path);
+                using (var p = new Pen(Color.FromArgb(a, Theme.InputBorder))) g.DrawPath(p, path);
+            }
+            Theme.SmoothText(g, fixedWord, KeyFont, tag, Color.FromArgb(a, Theme.SubText), true, false);
+        }
+        Key(g, box, key, Held(ms, keyAt, 650));
+        if (sel <= 0 && CaretOn(ms, ms >= Start && ms < shownAt)) Caret(g, box, inner.X + wordWidth);
+    }
+
+    // ---------- the bar of word variants ----------
+
+    public const int ChoicesLength = 4600, ChoicesRest = 4599;
+
+    static Bitmap barPlain, barHover;
+    static Rectangle barCell;
+    static int barShadow;
+    static string barKey;
+
+    // The bar is the one KeyFish shows over a word, drawn at the size the picture has room for. As many variants
+    // as fit the width (at least one)
+    static void Bars(IList<string> words, float height, float width)
+    {
+        string key = string.Join("|", words) + "|" + Theme.Input.ToArgb() + "|" + height + "|" + width + "|" + SystemInformation.HighContrast;
+        if (key == barKey) return;
+        if (barPlain != null) { barPlain.Dispose(); barHover.Dispose(); }
+        float scale = height / 34f;
+        var list = new List<string>(words);
+        BarLook plain = BarLook.Draw(list, null, -1, Theme.Input, scale);
+        while (list.Count > 1 && plain.Picture.Width - 2 * plain.Shadow > width)
+        {
+            plain.Picture.Dispose();
+            list.RemoveAt(list.Count - 1);
+            plain = BarLook.Draw(list, null, -1, Theme.Input, scale);
+        }
+        barPlain = plain.Picture;
+        barHover = BarLook.Draw(list, null, 0, Theme.Input, scale).Picture;
+        barCell = plain.Cells[0];
+        barShadow = plain.Shadow;
+        barKey = key;
+    }
+
+    // A misspelled word, underlined; the mouse pointer clicks it, the bar of variants shows above it, a click on
+    // the first variant replaces the word and the bar goes
+    public static void Choices(Graphics g, RectangleF r, int ms, string typed, IList<string> variants)
+    {
+        // The field stays in the middle, like in the other pictures, and moves down while the bar is over it
+        const int clickWord = 1000, barAt = 1150, clickVariant = 2500;
+        float fieldH = r.Height * 0.48f, middle = r.Y + (r.Height - fieldH) / 2, low = r.Bottom - fieldH - 0.5f;
+        float down = Ease(ms, clickWord, 200) - Ease(ms, clickVariant + 350, 250);
+        var box = new RectangleF(r.X + 0.5f, middle + (low - middle) * down, r.Width - 1, fieldH);
+        using (var path = Theme.Rounded(box, Theme.S(4)))
+        {
+            using (var b = new SolidBrush(Theme.Input)) g.FillPath(b, path);
+            using (var p = new Pen(Theme.InputBorder)) g.DrawPath(p, path);
+        }
+        var inner = new RectangleF(box.X + Theme.S(5), box.Y, box.Width - Theme.S(10), box.Height);
+        float mix = Ease(ms, clickVariant + 150, 300);
+        var fixedColor = Theme.Blend(Theme.AccentFill, Theme.Text, Ease(ms, clickVariant + 600, 600));
+        string word = mix > 0.5f ? variants[0] : typed;
+        float wordWidth = Width(g, word), typedWidth = Width(g, typed);
+
+        if (mix <= 0) Text(g, typed, inner, 1, Theme.Text);
+        else if (mix >= 1) Text(g, variants[0], inner, 1, fixedColor);
+        else { Text(g, typed, inner, 1 - mix, Theme.Text); Text(g, variants[0], inner, mix, fixedColor); }
+        if (mix < 1) Squiggle(g, inner.X + Theme.S(1), inner.X + typedWidth + Theme.S(1), box.Y + box.Height * 0.78f, 1 - mix);
+        if (CaretOn(ms, false)) Caret(g, box, inner.X + wordWidth);
+
+        // The bar above the word, its left edge a little left of the word's
+        Bars(variants, low - r.Y - Theme.S(3), r.Width - Theme.S(2));
+        float barX = Math.Max(r.X + 1, Math.Min(inner.X - Theme.S(4), r.Right - 1 - (barPlain.Width - 2 * barShadow)));
+        float barY = low - Theme.S(2) - (barPlain.Height - 2 * barShadow);
+        float shown = Ease(ms, barAt, 200) - Ease(ms, clickVariant + 100, 250);
+        if (shown > 0)
+            Draw(g, ms >= clickVariant - 300 && ms < clickVariant + 100 ? barHover : barPlain,
+                 new RectangleF(barX - barShadow, barY - barShadow, barPlain.Width, barPlain.Height), shown);
+
+        // The mouse pointer: comes to the word, clicks, goes to the first variant, clicks, fades
+        var home = new PointF(r.Right - Theme.S(14), r.Bottom - Theme.S(4));
+        var onWord = new PointF(inner.X + typedWidth * 0.55f, box.Y + box.Height * 0.5f);
+        var onVariant = new PointF(barX - barShadow + barCell.X + barCell.Width * 0.5f, barY + (barCell.Height) * 0.55f);
+        float toWord = Ease(ms, 250, 650), toVariant = Ease(ms, 1750, 550);
+        var at = new PointF(home.X + (onWord.X - home.X) * toWord + (onVariant.X - onWord.X) * toVariant,
+                            home.Y + (onWord.Y - home.Y) * toWord + (onVariant.Y - onWord.Y) * toVariant);
+        bool pressed = (ms >= clickWord && ms < clickWord + 130) || (ms >= clickVariant && ms < clickVariant + 130);
+        float alpha = Ease(ms, 0, 200) - Ease(ms, clickVariant + 700, 400);
+        if (alpha > 0) Pointer(g, at, pressed ? 0.85f : 1, alpha);
+    }
+
+    // The red wavy line spell checkers draw under a misspelled word
+    static void Squiggle(Graphics g, float from, float to, float y, float alpha)
+    {
+        if (to - from < 2 || alpha <= 0) return;
+        float step = Math.Max(2, Theme.S(2)), amp = Math.Max(1, Theme.S(1));
+        var points = new List<PointF>();
+        for (float x = from; x <= to; x += step) points.Add(new PointF(x, y + ((points.Count & 1) == 0 ? 0 : amp)));
+        if (points.Count < 2) return;
+        using (var p = new Pen(Color.FromArgb((int)(255 * alpha), 216, 59, 59), 1)) g.DrawLines(p, points.ToArray());
+    }
+
+    // The arrow pointer, its tip at `tip`
+    static void Pointer(Graphics g, PointF tip, float size, float alpha)
+    {
+        float u = Theme.S(1) * size * 1.05f;
+        var shape = new[] { new PointF(0, 0), new PointF(0, 12), new PointF(3, 9.2f), new PointF(5.2f, 13.8f), new PointF(7.2f, 12.9f),
+                            new PointF(5.1f, 8.4f), new PointF(9, 8.4f) };
+        for (int i = 0; i < shape.Length; i++) shape[i] = new PointF(tip.X + shape[i].X * u, tip.Y + shape[i].Y * u);
+        int a = (int)(255 * Math.Max(0, Math.Min(1, alpha)));
+        using (var b = new SolidBrush(Color.FromArgb(a, Color.White))) g.FillPolygon(b, shape);
+        using (var p = new Pen(Color.FromArgb(a, Color.Black), 1) { LineJoin = LineJoin.Round }) g.DrawPolygon(p, shape);
+    }
+
     // ---------- parts ----------
 
     static void Text(Graphics g, string text, RectangleF r, float alpha, Color color)

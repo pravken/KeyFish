@@ -812,6 +812,37 @@ class SettingsForm : Form
     }
 
     // A word typed with a mistake and what KeyFish makes of it (undo: then Ctrl+Z puts the typed word back)
+    // A button in the column of the pictures: from their left edge to the switches' right edge, as tall as
+    // the fields drawn in them, in the small font, so the column stays even
+    static RoundButton ColumnButton(string text)
+    {
+        return new RoundButton { Text = text, Size = new Size(150 + 16 + 44, 26), Font = Theme.Small };
+    }
+
+    static FeaturePreview Early(string typed, string fixedWord)
+    {
+        return new FeaturePreview((g, r, ms) => Pictures.Early(g, r, ms, typed, fixedWord), Pictures.EarlyLength(typed), Pictures.EarlyRest(typed));
+    }
+
+    static FeaturePreview Hint(string typed, string fixedWord, string key)
+    {
+        return new FeaturePreview((g, r, ms) => Pictures.Hint(g, r, ms, typed, fixedWord, key), Pictures.HintLength(typed), Pictures.HintRest(typed));
+    }
+
+    // The bar works for Russian and English words: an English example in a Latin-script interface
+    static FeaturePreview ChoicesPicture()
+    {
+        string typed = LatinInterface ? "helo" : "превет";
+        var variants = LatinInterface ? new[] { "hello", "help", "hell" } : new[] { "привет", "прервет", "привета" };
+        return new FeaturePreview((g, r, ms) => Pictures.Choices(g, r, ms, typed, variants), Pictures.ChoicesLength, Pictures.ChoicesRest) { Size = new Size(150, 54) };
+    }
+
+    // The layout fix key as set on the Hotkeys page (Pause when it is off)
+    string FixKeyName()
+    {
+        return Hotkeys != null && Hotkeys.Length > 0 && Hotkeys[0] != Keys.None ? Format(Hotkeys[0]) : "Pause";
+    }
+
     static FeaturePreview Typing(string typed, string fixedWord, bool undo = false)
     {
         return new FeaturePreview((g, r, ms) => Pictures.Typing(g, r, ms, typed, fixedWord, undo), Pictures.TypingLength(typed, undo), Pictures.TypingRest(typed, undo));
@@ -1154,12 +1185,11 @@ class SettingsForm : Form
         Row(page, ref y, L.T("Исправлять уже во время набора", "Fix while typing"),
             L.T("Если начало слова явно набрано не в той раскладке, раскладка переключается после 4–6 букв, не дожидаясь пробела.",
                 "When the beginning of a word is plainly in the wrong layout, the layout is switched after 4–6 letters, without waiting for a space."),
-            tEarly = Toggle(SwitchWhileTyping));
+            tEarly = Toggle(SwitchWhileTyping), Early(sampleTyped, sampleWord));
         Row(page, ref y, L.T("Подсказывать исправление", "Suggest fixes"),
             L.T("Если KeyFish не уверен, что слово набрано не в той раскладке, слово остаётся как есть, а у курсора показывается вариант в другой раскладке. Клавиша исправления раскладки заменяет слово этим вариантом.",
                 "When KeyFish is not sure a word was typed in the wrong layout, the word is left as it is and the other layout's version is shown at the cursor. The layout fix key replaces the word with it."),
-            tHints = Toggle(Hints));
-        AutoLayoutsRow(page, ref y);
+            tHints = Toggle(Hints), Hint(sampleTyped, sampleWord, FixKeyName()));
         DictionaryRow(page, ref y);
         Row(page, ref y, L.T("Исправлять опечатки", "Fix typos"),
             L.T("Экспериментальная функция. Использует проверку орфографии Windows: пирвет → привет.", "Experimental. Uses Windows spell checking: recieve → receive."), tTypos = Toggle(Typos),
@@ -1175,6 +1205,7 @@ class SettingsForm : Form
                 "Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual."), tCtrlZ = Toggle(UndoCtrlZ),
             Typing(sampleTyped, sampleWord, true));
         Row(page, ref y, L.T("Не исправлять в играх и полноэкранных программах", "Don't correct in games and full-screen apps"), null, tQuiet = Toggle(QuietFullscreen));
+        AutoLayoutsRow(page, ref y);   // last: a button among the switches and pictures would break their column
         return End(page, y);
     }
 
@@ -1184,7 +1215,7 @@ class SettingsForm : Form
         Row(page, ref y, L.T("Варианты слова по щелчку", "Word variants on a click"),
             L.T("Щелчок по слову с ошибкой показывает над ним до трёх вариантов; щелчок по варианту заменяет слово. Повторный щелчок по верному слову показывает похожие слова, по исправленному KeyFish слову — набранное. Клавиша исправления раскладки после такого слова заменяет его вариантом. Слово читается только после щелчка и не сохраняется; в полях пароля не работает.",
                 "A click on a misspelled word shows up to three variants above it; a click on a variant replaces the word. A second click on a right word shows similar words, on a word KeyFish corrected, what was typed. The layout fix key after such a word replaces it with a variant. The word is read only after a click and is not stored; does not work in password fields."),
-            tChoices = Toggle(WordChoices));
+            tChoices = Toggle(WordChoices), ChoicesPicture());
     }
 
     // The languages Windows has no spell checker for: what that means for typos, and a button to where it is installed.
@@ -1196,7 +1227,7 @@ class SettingsForm : Form
         {
             var layouts = missing.Where(t => TypoFixer.Knows(t.Lang) == own).ToList();
             if (layouts.Count == 0) continue;
-            var button = new RoundButton { Text = L.T("Открыть параметры", "Open settings"), Size = new Size(190, 32) };
+            var button = ColumnButton(L.T("Открыть параметры", "Open settings"));
             button.Click += (s, e) => { try { Process.Start("ms-settings:regionlanguage"); } catch { } };
             Row(page, ref y, L.F("Проверка орфографии Windows не установлена: {0}", "Windows spell checking is not installed: {0}", string.Join(", ", layouts.Select(TagOf).Distinct())),
                 (own ? L.T("Опечатки исправляются по встроенным спискам слов, поэтому реже.", "Typos are fixed by the built-in word lists, so fewer of them are.")
@@ -1209,7 +1240,7 @@ class SettingsForm : Form
     void AutoLayoutsRow(Control page, ref int y)
     {
         var ids = ParseLayoutIds(NoAutoLayouts);
-        var button = new RoundButton { Size = new Size(190, 32) };
+        var button = ColumnButton("");
         Action label = () =>
         {
             int off = InstalledLayouts.Count(t => ids.Contains(t.Hkl.ToInt64()));
