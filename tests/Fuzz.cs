@@ -92,12 +92,57 @@ static class Fuzz
             Section("Calculator, colors, sounds", 9, FuzzSmall);
             Section("Settings archive", 10, FuzzArchive);
             Section("Import", 11, FuzzImport);
+            Section("Typos", 12, () => FuzzTypos(Path.Combine(data, "..", "typos")));
         }
         finally { try { Directory.Delete(tempDir, true); } catch { } }
 
         Console.WriteLine("{0} calls in {1:0.0} s, {2} different failures", calls, clock.ElapsedMilliseconds / 1000.0, kinds.Count);
         foreach (var kv in kinds) Console.WriteLine("  {0} x {1}", kv.Value, kv.Key);
         return kinds.Count;
+    }
+
+    // Words with random slips and letters of any alphabet: the typo fix, on the built-in lists alone
+    static void FuzzTypos(string dir)
+    {
+        Func<string, IEnumerable<string>> read = name =>
+        {
+            using (var r = new StreamReader(new GZipStream(File.OpenRead(Path.Combine(dir, name + ".txt.gz")), CompressionMode.Decompress), Encoding.UTF8))
+                return r.ReadToEnd().TrimEnd('\n').Split('\n');
+        };
+        Detector.Wide = l => Detector.Source(l).Concat(read(l + "-more"));
+        Detector.TypoLines = l => read(l + "-model");
+        Detector.TypoWordLines = l => read(l + (l.EndsWith("-together") ? "" : "-words"));
+        Detector.TypoRuleLines = n => read(n + "-rule");
+        var fixer = new TypoFixer(new SpellService()) { WithoutWindows = true };
+        foreach (string lang in langs)
+        {
+            if (!TypoFixer.Knows(lang)) continue;
+            var model = models[lang];
+            Call("typo rule read", lang, () => fixer.Fix("qqqq", "xx", model, layouts[lang]));
+            for (int i = 0; i < N(300); i++)
+            {
+                var sb = new StringBuilder(lexicon[lang][rnd.Next(lexicon[lang].Count)]);
+                for (int slips = rnd.Next(4); slips > 0; slips--)
+                {
+                    int at = rnd.Next(sb.Length + 1);
+                    string other = lexicon[rnd.Next(5) == 0 ? langs[rnd.Next(langs.Count)] : lang][rnd.Next(1000)];
+                    char c = rnd.Next(30) == 0 ? (char)rnd.Next(0x20, 0x3000) : other[rnd.Next(other.Length)];
+                    int kind = rnd.Next(3);
+                    if (kind == 0 || at == sb.Length) sb.Insert(at, c); else if (kind == 1) sb[at] = c; else if (sb.Length > 1) sb.Remove(at, 1);
+                }
+                if (rnd.Next(100) == 0) sb.Append(sb.ToString() + sb + sb + sb);
+                string word = sb.ToString(), got = null;
+                Call("typo fix, " + lang, word, () => got = fixer.Fix(word, "xx", model, layouts[lang]));
+                if (got == word) Fail("a typo fixed into itself", word, got);
+                if (got != null && got.All(char.IsLetter))
+                {
+                    string again = null;
+                    Call("typo fix again, " + lang, got, () => again = fixer.Fix(got, "xx", model, layouts[lang]));
+                    if (again != null && lang != "ru") Fail("a fixed word is fixed again, " + lang, word, got + " > " + again);
+                }
+                if (i % 10 == 0) Call("typo variants, " + lang, word, () => { if (fixer.Variants(word, "xx", model, layouts[lang], 3, true).Count > 3) throw new InvalidOperationException("too many"); });
+            }
+        }
     }
 
     // ---------- The harness ----------

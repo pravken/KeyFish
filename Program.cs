@@ -556,7 +556,7 @@ partial class App : ApplicationContext
         foregroundProc = (hook, ev, hwnd, idObject, idChild, thread, time) =>
         {
             lastActivity = Environment.TickCount;
-            try { Wake(); } catch (Exception ex) { CrashLog.Write("error", ex); }
+            try { FreeHotkeys(); Wake(); } catch (Exception ex) { CrashLog.Write("error", ex); }
         };
         foregroundHook = Native.SetWinEventHook(3, 3, IntPtr.Zero, foregroundProc, 0, 0, 0);   // EVENT_SYSTEM_FOREGROUND, out of context
         watcher.Activity = () =>
@@ -567,6 +567,7 @@ partial class App : ApplicationContext
         trayTimer.Interval = 150;
         trayTimer.Tick += (s, e) =>
         {
+            FreeHotkeys();   // the exclusions may have changed, and a Store app gets its name a moment after its window
             UpdateTrayIcon();
             bool busyNow = blinkTicks > 0 || Environment.TickCount - lastActivity < 3000;
             trayTimer.Interval = busyNow ? 150 : 1000;
@@ -577,6 +578,7 @@ partial class App : ApplicationContext
         hotkeys.Pressed += id => OnHotkey(id);
         updates.Check = CheckNow;
         updates.Install = () => { if (updates.NewVersion) OfferUpdate(updates.Latest); };
+        hotkeysAway = watcher.TurnedOffHere(Native.GetForegroundWindow());
         WarnHotkeys(RegisterHotkeys());
 
         // Updates: half a minute after start, then once a day

@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("KeyFish")]
 [assembly: AssemblyProduct("KeyFish")]
 [assembly: AssemblyDescription("Fixes text typed in the wrong keyboard layout")]
-[assembly: AssemblyVersion("2.9.0.0")]
-[assembly: AssemblyFileVersion("2.9.0.0")]
-[assembly: AssemblyInformationalVersion("2.9.0")]
+[assembly: AssemblyVersion("2.10.0.0")]
+[assembly: AssemblyFileVersion("2.10.0.0")]
+[assembly: AssemblyInformationalVersion("2.10.0")]
 // Windows DLLs are loaded from System32 only, never from the folder KeyFish.exe was started in (Downloads)
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

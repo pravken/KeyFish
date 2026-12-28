@@ -350,6 +350,8 @@ static class UnitTests
     static void Typos(string data)
     {
         Detector.TypoLines = l => Unpack(Path.Combine(data, "..", "typos", l + "-model.txt.gz"));
+        Detector.TypoWordLines = l => Unpack(Path.Combine(data, "..", "typos", l + (l.EndsWith("-together") ? ".txt.gz" : "-words.txt.gz")));
+        Detector.TypoRuleLines = n => Unpack(Path.Combine(data, "..", "typos", n + "-rule.txt.gz"));
         var model = new TypoModel(Detector.TypoLines("ru"));
         Is("a missed space", model.SpaceIn("неможет"), 2);
         Is("a missed space after a longer word", model.SpaceIn("потомучто"), 6);
@@ -363,6 +365,17 @@ static class UnitTests
         bool refused = false;
         try { new TypoModel(new[] { "features score lead", "threshold 1" }); } catch (FormatException) { refused = true; }
         True("a model of another version is refused", refused);
+
+        // The other languages: which words are right, and the rule
+        var words = new TypoWords("en", new[] { "# note", "Aabout", "Dve", "Aword", "", "\"#)" });
+        True("words packed by what they share", words.Has("about") && words.Has("above") && words.Has("word") && !words.Has("abo"));
+        True("how often each is met", words.Met("about") == 0 && words.Met("above") == 1 && Math.Abs(words.Met("word") - Math.Pow(2, 1.5)) < 1e-9 && words.Met("none") == 0);
+        refused = false;
+        try { new TypoWords("en", new[] { "Aabout", "", "##" }); } catch (FormatException) { refused = true; }
+        True("a cut word file is refused", refused);
+        refused = false;
+        try { new TypoRule(new[] { "features score lead", "start 1" }); } catch (FormatException) { refused = true; }
+        True("a rule of another version is refused", refused);
 
         // Where the bar is drawn: no word lists needed
         foreach (float scale in new[] { 1f, 1.5f, 2f })
@@ -410,9 +423,31 @@ static class UnitTests
             Is("Russian typo without Windows", alone.Fix(pair.Substring(0, pair.IndexOf(' ')), "ru-RU", ru, ruKeys), pair.Substring(pair.IndexOf(' ') + 1));
         foreach (var pair in new[] { "recieve receive", "becuase because", "wrold world" })
             Is("English typo without Windows", alone.Fix(pair.Split(' ')[0], "en-US", en, us), pair.Split(' ')[1]);
+        foreach (var pair in new[] { "alot a lot", "atleast at least", "ofcourse of course", "inthe in the" })
+            Is("English missed space", alone.Fix(pair.Substring(0, pair.IndexOf(' ')), "en-US", en, us), pair.Substring(pair.IndexOf(' ') + 1));
         foreach (string right in "пламя переживать кто-то квартира".Split(' ')) Is("right Russian word without Windows", alone.Fix(right, "ru-RU", ru, ruKeys), null);
         foreach (string right in "permissions configurations restarting directories customize uninstalled".Split(' ')) Is("right English word without Windows", alone.Fix(right, "en-US", en, us), null);
         True("without Windows it is known which words are right", alone.Right("пламя", "ru-RU", ru) && !alone.Right("плвмя", "ru-RU", ru) && alone.Right("configurations", "en-US", en) && !alone.Right("recieve", "en-US", en));
+
+        // The languages with the common rule: built-in lists, whatever Windows has
+        foreach (string t in new[] { "de kbdgr nciht nicht", "fr kbdfr bonjuor bonjour", "es kbdsp graciass gracias", "it kbdit graize grazie", "pt kbdpo obrigdao obrigado", "pl kbdpl1 ktore które",
+            "cs kbdcz protoze protože", "tr kbdtuq teşekkğr teşekkür", "uk kbdur1 сьогоднні сьогодні", "be kbdblr прывітаннне прывітанне", "bg kbdbulg благодраря благодаря", "mk kbdmac здрвао здраво", "el kbdhe ευχαριστώώ ευχαριστώ" })
+        {
+            string[] p = t.Split(' ');
+            var m = Detector.Load(p[0]);
+            var k = LayoutTable.FromKlc(Path.Combine("tests", "layouts", p[1] + ".klc"), p[0]);
+            True("the language is known: " + p[0], TypoFixer.Knows(p[0]));
+            Is("typo, " + p[0], alone.Fix(p[2], "xx", m, k), p[3]);
+            Is("right word, " + p[0], alone.Fix(p[3], "xx", m, k), null);
+        }
+        foreach (string t in new[] { "en kbdus dont don't", "en kbdus ive I've", "uk kbdur1 пять п'ять", "uk kbdur1 звязок зв'язок", "be kbdblr аб\u0435кт аб'\u0435кт", "fr kbdfr cest c'est", "it kbdit daccordo d'accordo" })
+        {
+            string[] p = t.Split(' ');
+            Is("a missed apostrophe", alone.Fix(p[2], "xx", Detector.Load(p[0]), LayoutTable.FromKlc(Path.Combine("tests", "layouts", p[1] + ".klc"), p[0])), p[3]);
+        }
+        var elKeys = LayoutTable.FromKlc(Path.Combine("tests", "layouts", "kbdhe.klc"), "el");
+        Is("Greek without accents is left alone", alone.Fix("καλημερα", "xx", Detector.Load("el"), elKeys), null);
+        Is("a letter of another language is left alone", alone.Fix("naïvee", "en-US", en, us), null);
 
         if (!spellers) return;
         // The bar with variants (ClickBar.cs)
@@ -494,6 +529,9 @@ static class UnitTests
         Is("a pattern is text, not a regular expression", rules.Mode("word", "is (X+)+$ safe"), AppMode.Off);
         Is("and doesn't work as one", rules.Mode("word", "xxxx"), AppMode.Full);
         Is("* alone is no rule", rules.Mode("word", "any title"), AppMode.Full);
+        var remote = AppRules.Parse(new[] { "parsecd", "notepad = hotkeys", "title: KeePass" });
+        True("AppRules: hotkeys freed by the app's name", remote.Mode("parsecd", null) == AppMode.Off && remote.Mode("Parsecd", null) == AppMode.Off);
+        True("AppRules: hotkeys kept elsewhere", remote.Mode("notepad", null) != AppMode.Off && remote.Mode("winword", null) == AppMode.Full && remote.Mode("", null) == AppMode.Full);
         True("Fits: empty pattern, empty text", AppRules.Fits("", "") && AppRules.Fits("*", "") && !AppRules.Fits("?", "") && !AppRules.Fits("", "a"));
         True("Fits: * in the middle", AppRules.Fits("a*c", "abbbc") && AppRules.Fits("a*c", "ac") && !AppRules.Fits("a*c", "abcd"));
         True("Fits: going back to the last *", AppRules.Fits("*ab*abc", "abababc") && !AppRules.Fits("*ab*abc", "ababab"));

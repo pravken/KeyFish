@@ -296,7 +296,8 @@ class KeyboardWatcher
     static readonly Dictionary<string, string> SpellTags = new Dictionary<string, string>
     {
         { "en", "en-US" }, { "ru", "ru-RU" }, { "uk", "uk-UA" }, { "be", "be-BY" }, { "de", "de-DE" }, { "pl", "pl-PL" },
-        { "sr-latn", "sr-Latn-RS" }, { "sr-cyrl", "sr-Cyrl-RS" }
+        { "sr-latn", "sr-Latn-RS" }, { "sr-cyrl", "sr-Cyrl-RS" }, { "fr", "fr-FR" }, { "es", "es-ES" }, { "it", "it-IT" }, { "pt", "pt-BR" },
+        { "cs", "cs-CZ" }, { "tr", "tr-TR" }, { "bg", "bg-BG" }, { "mk", "mk-MK" }, { "el", "el-GR" }
     };
 
     TypoFixer typoFixer;
@@ -2761,6 +2762,9 @@ class KeyboardWatcher
 
     // No automatic fixes here: the app is off or set to hotkeys only
     bool IsExcluded(IntPtr hwnd) { return excluded.Mode(hwnd) != AppMode.Full; }
+
+    // The app is turned off by its name. No title is read: this is asked as windows change, not when a hotkey is pressed
+    public bool TurnedOffHere(IntPtr hwnd) { return hwnd != IntPtr.Zero && excluded.Mode(W.ProcessName(hwnd), null) == AppMode.Off; }
 
     // Hotkeys on text work through Ctrl+C and Ctrl+V. Not in an excluded app (in a terminal Ctrl+C stops the running
     // command) and never in a password field: a fresh check of the focus is asked for and waited for, up to 1.2 seconds

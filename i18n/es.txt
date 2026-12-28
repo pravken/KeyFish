@@ -37,7 +37,7 @@ Cancel	Cancelar
 Fix the keyboard layout as you type	Corregir la distribución al escribir
 Example: ghbdtn → привет, руддщ → hello. Replacements work only while this is on.	Ejemplo: ghbdtn → привет, руддщ → hello. Los reemplazos solo funcionan con esta opción activada.
 Fix typos	Corregir erratas
-Experimental. Uses Windows spell checking: recieve → receive.	Función experimental. Usa la revisión ortográfica de Windows.
+A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline.	Una palabra con errata se sustituye tras el espacio si KeyFish está seguro de la corrección: recieve → receive. Funciona sin acceso a la red.
 Don't correct in games and full-screen apps	No corregir en juegos ni en aplicaciones a pantalla completa
 Undo auto-correction with Ctrl+Z	Deshacer la autocorrección con Ctrl+Z
 Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual.	Actúa justo después de una corrección, como Pause. Volver a pulsar Ctrl+Z funciona en la aplicación como de costumbre.

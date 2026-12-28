@@ -96,6 +96,7 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
     static readonly byte[] Modifiers = { VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN };
@@ -119,6 +120,13 @@ static class Native
     {
         foreach (byte k in keys) keybd_event(k, 0, Flags(k), UIntPtr.Zero);
         for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, Flags(keys[i]) | KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+
+    // The same with scan codes, as a keyboard sends them: some apps read those and not the key codes
+    public static void ChordAsTyped(params byte[] keys)
+    {
+        foreach (byte k in keys) keybd_event(k, (byte)MapVirtualKey(k, 0), Flags(k), UIntPtr.Zero);
+        for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], (byte)MapVirtualKey(keys[i], 0), Flags(keys[i]) | KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
     public static void SelectLeft(int count)

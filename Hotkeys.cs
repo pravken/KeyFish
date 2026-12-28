@@ -58,11 +58,29 @@ partial class App
         for (int i = 0; i < HotkeyDefaults.Length; i++)
         {
             Keys k = GetHotkey(i);
-            if (k == Keys.None) continue;
+            if (k == Keys.None || (hotkeysAway && !WorksAnywhere(i + 1))) continue;
             if (!HotkeyBox.Allowed(k)) { notAllowed.Add(SettingsForm.Format(k)); continue; }   // Enter or a letter stored by an older version or by hand
             if (!hotkeys.Register(i + 1, Modifiers(k), k & Keys.KeyCode)) failed.Add(SettingsForm.Format(k));
         }
         return failed;
+    }
+
+    // The clipboard and pause hotkeys touch no text in the window
+    static bool WorksAnywhere(int id) { return id == HkClipboard || id == HkPause; }
+
+    // An app turned off in the exclusions is in front: the hotkeys on text are Windows' and that app's own until another
+    // window comes. Taken and sent on, they didn't reach a remote desktop: Shift+F3 for the KeyFish on the other computer
+    // stopped at this one. By the app's name only: a title rule still takes the keys and sends them on (PassOn)
+    bool hotkeysAway;
+
+    void FreeHotkeys()
+    {
+        IntPtr front = Native.GetForegroundWindow();
+        if (front == IntPtr.Zero) return;   // between two windows
+        bool away = watcher.TurnedOffHere(front);
+        if (away == hotkeysAway) return;
+        hotkeysAway = away;
+        if (!hotkeysOff) RegisterHotkeys();
     }
 
     static uint Modifiers(Keys k)
@@ -602,10 +620,11 @@ partial class App
         Native.UnregisterHotKey(hotkeys.Handle, id);
         try
         {
-            Native.Chord(keys.ToArray());
+            Native.ChordAsTyped(keys.ToArray());
             Pump(50);
         }
-        finally { Native.RegisterHotKey(hotkeys.Handle, id, Modifiers(k) | Native.MOD_NOREPEAT, (uint)(k & Keys.KeyCode)); }
+        // Not when another window came to the front meanwhile and the hotkey was let go of (FreeHotkeys)
+        finally { if (hotkeys.Has(id)) Native.RegisterHotKey(hotkeys.Handle, id, Modifiers(k) | Native.MOD_NOREPEAT, (uint)(k & Keys.KeyCode)); }
     }
 
     // The menu of text actions, next to the caret: for the selection or, with nothing selected, the line before the

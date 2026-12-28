@@ -82,11 +82,10 @@ keyboard layout; wrong layout; layout switcher; auto switch layout; transliterat
 
 **What's new in this version**
 
-• Word variants on a click: a click on a misspelled word shows up to three variants (turn it on in Settings)
-• Typos are fixed without Windows spell checking too, by the built-in word lists
-• Ctrl+Z, left or right, undoes a fix reliably and no longer erases typed text
-• KeyFish says when Windows spell checking for a language is not installed and uses it once installed, without a restart
-• Clipboard contents marked by a password manager are not read
+• Typos are fixed in 13 more languages without Windows spell checking (turn it on in Settings)
+• Typo fixing in English finds more typos and picks a wrong word less often
+• A missed space or apostrophe is fixed: "alot", "dont"
+• Shift+F3 and other text hotkeys reach an app turned off in the exclusions, such as a remote desktop
 
 **Short description**
 
@@ -139,11 +138,10 @@ KeyFish бесплатна, исходный код открыт.
 
 **Что нового в этой версии**
 
-• Варианты слова по клику: клик по слову с ошибкой показывает до трёх вариантов (включается в настройках)
-• Опечатки исправляются и без проверки орфографии Windows, по встроенным спискам слов
-• Ctrl+Z, левый и правый, надёжно отменяет исправление и больше не стирает набранный текст
-• KeyFish сообщает, если проверка орфографии Windows для языка не установлена, и начинает её использовать после установки без перезапуска
-• Содержимое буфера обмена, помеченное менеджером паролей, не читается
+• Опечатки исправляются ещё на 13 языках без проверки орфографии Windows (включается в настройках)
+• Исправление опечаток в английском находит больше опечаток и реже подставляет не то слово
+• Исправляется пропущенный пробел или апостроф: «alot», «dont»
+• Shift+F3 и другие горячие клавиши для текста доходят до программы, отключённой в исключениях, например до удалённого рабочего стола
 
 **Краткое описание**
 
@@ -196,11 +194,10 @@ KeyFish безкоштовна, вихідний код відкритий.
 
 **What's new in this version**
 
-• Варіанти слова за клацанням: клацання по слову з помилкою показує до трьох варіантів (вмикається в налаштуваннях)
-• Одруки виправляються й без перевірки орфографії Windows, за вбудованими списками слів
-• Ctrl+Z, лівий і правий, надійно скасовує виправлення й більше не стирає набраний текст
-• KeyFish повідомляє, якщо перевірку орфографії Windows для мови не встановлено, і починає її використовувати після встановлення без перезапуску
-• Вміст буфера обміну, позначений менеджером паролів, не читається
+• Одруки виправляються ще 13 мовами без перевірки орфографії Windows (вмикається в налаштуваннях)
+• Виправлення одруків в англійській знаходить більше одруків і рідше підставляє не те слово
+• Виправляється пропущений пробіл або апостроф: «alot», «dont»
+• Shift+F3 та інші гарячі клавіші для тексту доходять до програми, вимкненої у винятках, наприклад до віддаленого робочого стола
 
 **Short description**
 
@@ -253,11 +250,10 @@ KeyFish бясплатная, зыходны код адкрыты.
 
 **What's new in this version**
 
-• Варыянты слова па пстрычцы: пстрычка па слове з памылкай паказвае да трох варыянтаў (уключаецца ў наладах)
-• Памылкі друку выпраўляюцца і без праверкі правапісу Windows, па ўбудаваных спісах слоў
-• Ctrl+Z, левы і правы, надзейна адмяняе выпраўленне і больш не сцірае набраны тэкст
-• KeyFish паведамляе, калі праверка правапісу Windows для мовы не ўсталявана, і пачынае яе выкарыстоўваць пасля ўсталявання без перазапуску
-• Змесціва буфера абмену, пазначанае менеджарам пароляў, не чытаецца
+• Памылкі друку выпраўляюцца яшчэ на 13 мовах без праверкі правапісу Windows (уключаецца ў наладах)
+• Выпраўленне памылак друку ў англійскай знаходзіць больш памылак і радзей падстаўляе не тое слова
+• Выпраўляецца прапушчаны прабел або апостраф: «alot», «dont»
+• Shift+F3 і іншыя гарачыя клавішы для тэксту даходзяць да праграмы, адключанай у выключэннях, напрыклад да аддаленага працоўнага стала
 
 **Short description**
 
@@ -310,11 +306,10 @@ Tastaturlayout; falsches Layout; Layout wechseln; automatischer Layoutwechsel; T
 
 **What's new in this version**
 
-• Wortvarianten per Klick: Ein Klick auf ein falsch geschriebenes Wort zeigt bis zu drei Varianten (in den Einstellungen einschalten)
-• Tippfehler werden auch ohne die Windows-Rechtschreibprüfung korrigiert, anhand integrierter Wortlisten
-• Strg+Z, links oder rechts, macht eine Korrektur zuverlässig rückgängig und löscht keinen getippten Text mehr
-• KeyFish meldet, wenn die Windows-Rechtschreibprüfung für eine Sprache nicht installiert ist, und nutzt sie nach der Installation ohne Neustart
-• Von einem Passwort-Manager markierte Inhalte der Zwischenablage werden nicht gelesen
+• Tippfehler werden in 13 weiteren Sprachen ohne die Windows-Rechtschreibprüfung korrigiert (in den Einstellungen einschalten)
+• Die Tippfehlerkorrektur für Englisch findet mehr Tippfehler und wählt seltener ein falsches Wort
+• Ein fehlendes Leerzeichen oder ein fehlender Apostroph wird ergänzt: „alot“, „dont“
+• Umschalt+F3 und andere Tastenkürzel für Text erreichen eine in den Ausnahmen abgeschaltete App, etwa einen Remotedesktop
 
 **Short description**
 
@@ -367,11 +362,10 @@ układ klawiatury; zły układ klawiatury; przełącznik układu; automatyczna z
 
 **What's new in this version**
 
-• Warianty słowa po kliknięciu: kliknięcie słowa z błędem pokazuje do trzech wariantów (włącza się w ustawieniach)
-• Literówki są poprawiane także bez sprawdzania pisowni Windows, według wbudowanych list słów
-• Ctrl+Z, lewy i prawy, niezawodnie cofa poprawkę i nie usuwa już wpisanego tekstu
-• KeyFish informuje, gdy sprawdzanie pisowni Windows dla języka nie jest zainstalowane, i zaczyna z niego korzystać po instalacji bez ponownego uruchamiania
-• Zawartość schowka oznaczona przez menedżer haseł nie jest odczytywana
+• Literówki są poprawiane w 13 kolejnych językach bez sprawdzania pisowni Windows (włącza się w ustawieniach)
+• Poprawianie literówek w języku angielskim znajduje więcej literówek i rzadziej wybiera niewłaściwe słowo
+• Poprawiana jest brakująca spacja lub brakujący apostrof: „alot”, „dont”
+• Shift+F3 i inne skróty do tekstu docierają do programu wyłączonego w wyjątkach, na przykład do pulpitu zdalnego
 
 **Short description**
 
@@ -424,11 +418,10 @@ KeyFish је бесплатан и отвореног кода.
 
 **What's new in this version**
 
-• Варијанте речи на клик: клик на реч са грешком приказује до три варијанте (укључује се у подешавањима)
-• Словне грешке се исправљају и без провере правописа у Windows-у, према уграђеним листама речи
-• Ctrl+Z, леви и десни, поуздано поништава исправку и више не брише откуцани текст
-• KeyFish обавештава када провера правописа у Windows-у за језик није инсталирана и почиње да је користи после инсталације без поновног покретања
-• Садржај оставе који је означио менаџер лозинки не чита се
+• Словне грешке се исправљају на још 13 језика без провере правописа у Windows-у (укључује се у подешавањима)
+• Исправљање словних грешака у енглеском проналази више грешака и ређе бира погрешну реч
+• Исправља се изостављен размак или апостроф: „alot“, „dont“
+• Shift+F3 и друге пречице за текст стижу до програма искљученог у изузецима, на пример до удаљене радне површине
 
 **Short description**
 
@@ -481,11 +474,10 @@ disposition clavier; mauvaise disposition; changer de disposition; changement au
 
 **What's new in this version**
 
-• Variantes de mot au clic : un clic sur un mot mal orthographié affiche jusqu'à trois variantes (à activer dans les paramètres)
-• Les fautes de frappe sont aussi corrigées sans le correcteur orthographique de Windows, grâce aux listes de mots intégrées
-• Ctrl+Z, gauche ou droit, annule une correction de façon fiable et n'efface plus le texte saisi
-• KeyFish signale quand le correcteur orthographique de Windows n'est pas installé pour une langue et l'utilise dès son installation, sans redémarrage
-• Le contenu du presse-papiers marqué par un gestionnaire de mots de passe n'est pas lu
+• Les fautes de frappe sont corrigées dans 13 langues de plus sans le correcteur orthographique de Windows (à activer dans les paramètres)
+• La correction des fautes de frappe en anglais en trouve davantage et choisit moins souvent un mauvais mot
+• Une espace ou une apostrophe oubliée est rétablie : « alot », « dont »
+• Maj+F3 et les autres raccourcis de texte parviennent à une application désactivée dans les exceptions, comme un bureau à distance
 
 **Short description**
 
@@ -538,11 +530,10 @@ distribución de teclado; distribución incorrecta; cambiar distribución; cambi
 
 **What's new in this version**
 
-• Variantes de palabra con un clic: un clic en una palabra mal escrita muestra hasta tres variantes (se activa en Configuración)
-• Las erratas se corrigen también sin el corrector ortográfico de Windows, con las listas de palabras integradas
-• Ctrl+Z, izquierdo o derecho, deshace una corrección de forma fiable y ya no borra el texto escrito
-• KeyFish avisa cuando el corrector ortográfico de Windows para un idioma no está instalado y lo usa en cuanto se instala, sin reiniciar
-• No se lee el contenido del portapapeles marcado por un gestor de contraseñas
+• Las erratas se corrigen en 13 idiomas más sin el corrector ortográfico de Windows (se activa en Configuración)
+• La corrección de erratas en inglés encuentra más erratas y elige menos veces una palabra equivocada
+• Se corrige un espacio o un apóstrofo omitido: «alot», «dont»
+• Mayús+F3 y otros atajos de texto llegan a una aplicación desactivada en las excepciones, como un escritorio remoto
 
 **Short description**
 

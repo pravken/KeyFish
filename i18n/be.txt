@@ -37,7 +37,7 @@ Cancel	Адмена
 Fix the keyboard layout as you type	Выпраўляць раскладку пры наборы
 Example: ghbdtn → привет, руддщ → hello. Replacements work only while this is on.	Прыклад: ghsdbnfyyt → прывітанне, руддщ → hello. Аўтазамены працуюць толькі пры ўключаным параметры.
 Fix typos	Выпраўляць памылкі друку
-Experimental. Uses Windows spell checking: recieve → receive.	Эксперыментальная функцыя. Выкарыстоўвае праверку арфаграфіі Windows.
+A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline.	Слова з памылкай замяняецца пасля прабелу, калі KeyFish упэўнены ў выпраўленні: recieve → receive. Працуе без доступу да сеткі.
 Don't correct in games and full-screen apps	Не выпраўляць у гульнях і поўнаэкранных праграмах
 Undo auto-correction with Ctrl+Z	Адмена аўтавыпраўлення клавішамі Ctrl+Z
 Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual.	Дзейнічае адразу пасля выпраўлення, як Pause. Паўторны націск Ctrl+Z працуе ў праграме як звычайна.

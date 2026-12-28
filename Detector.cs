@@ -95,6 +95,7 @@ public class LangModel
     public long Common { get { return common; } }
 
     readonly char[] letters;
+    public IEnumerable<char> Letters { get { return letters; } }
     readonly long common;
     readonly int longest;   // the longest word's length
     readonly HashSet<long> pairs = new HashSet<long>();   // every pair of letters side by side (or "^" and a first letter) in a word of two letters or more
@@ -472,6 +473,10 @@ public static class Detector
 
     // What was learned about the typos of a language: TypoModel
     public static Func<string, IEnumerable<string>> TypoLines = lang => ReadResource(lang + "-model.txt.gz");
+
+    // The same for the languages TypoRule fixes: which words are right (by language), and the rule ("en" or "any")
+    public static Func<string, IEnumerable<string>> TypoWordLines = lang => ReadResource(lang + (lang.EndsWith("-together") ? ".txt.gz" : "-words.txt.gz"));
+    public static Func<string, IEnumerable<string>> TypoRuleLines = name => ReadResource(name + "-rule.txt.gz");
 
     static IEnumerable<string> Concat(IEnumerable<string> a, IEnumerable<string> b)
     {

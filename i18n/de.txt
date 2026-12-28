@@ -37,7 +37,7 @@ Cancel	Abbrechen
 Fix the keyboard layout as you type	Tastaturlayout beim Tippen korrigieren
 Example: ghbdtn → привет, руддщ → hello. Replacements work only while this is on.	Beispiel: ghbdtn → привет, руддщ → hello. Ersetzungen funktionieren nur, wenn diese Option aktiviert ist.
 Fix typos	Tippfehler korrigieren
-Experimental. Uses Windows spell checking: recieve → receive.	Experimentelle Funktion. Verwendet die Rechtschreibprüfung von Windows.
+A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline.	Ein Wort mit Tippfehler wird nach dem Leerzeichen ersetzt, wenn KeyFish sich der Korrektur sicher ist: recieve → receive. Funktioniert ohne Netzwerkzugriff.
 Don't correct in games and full-screen apps	In Spielen und Vollbild-Apps nicht korrigieren
 Undo auto-correction with Ctrl+Z	Autokorrektur mit Strg+Z rückgängig machen
 Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual.	Wirkt direkt nach einer Korrektur, wie Pause. Ein weiteres Strg+Z wirkt in der App wie gewohnt.

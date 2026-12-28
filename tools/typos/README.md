@@ -18,3 +18,32 @@ Measured on the other half (3,543 typos, 102,593 right words), the rule of `Typo
 | missed spaces put back | 0% | 48.5% |
 
 The file is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as the text of Wikipedia is.
+
+# The other languages
+
+`TypoRule.cs` reads three kinds of files, for English, Ukrainian, Belarusian, Bulgarian, Macedonian, German, French, Spanish, Italian, Portuguese, Polish, Czech, Turkish and Greek:
+
+- `<lang>-words.txt.gz`: which words are right and how often each is met. Words written in lower case 10 times or more in the beginning of a Wikipedia dump of December 2026, and the common words of `data/`. A line is the number of letters shared with the word before ("A" is none) and the rest of the word; the last line has the counts, a quarter of a power of two a step.
+- `en-rule.txt.gz` and `any-rule.txt.gz`: a conditional logit that picks the likeliest word and 900 small trees that say whether to fix it. English has its own rule, the other 13 languages share one. Fitted on one half of the corrected typos of the GitHub Typo Corpus and UA-GEC with made slips added; the other half gives the numbers below.
+- `<lang>-together.txt.gz`: words that lost a space ("alot") or an apostrophe ("dont", "cest"), for English, Ukrainian, Belarusian, French and Italian.
+
+Measured through the program, on typos and texts not used for the fitting. "One slip" is a made slip of the finger; right words changed are per 1000, on sentences of Tatoeba and of Wikipedia:
+
+| | one slip fixed right / wrongly | right words changed |
+|---|---|---|
+| English, with Windows' spell checker | 81.6% / 2.5% | 0.05, 0.14 |
+| German | 86.2% / 1.7% | 0.11, 0.11 |
+| Greek | 85.8% / 1.1% | 0.46, 0.23 |
+| Spanish | 83.2% / 0.9% | 0.34, 0.18 |
+| Portuguese | 82.6% / 0.9% | 0.17, 0.31 |
+| Polish | 82.0% / 0.6% | 0.39, 0.17 |
+| Czech | 81.8% / 0.9% | 0.26, 0.31 |
+| Italian | 81.6% / 1.1% | 0.11, 0.14 |
+| French | 81.0% / 1.0% | 0.14, 0.21 |
+| Belarusian | 77.8% / 0.8% | 0.48, 0.21 |
+| Ukrainian | 76.7% / 0.3% | 0.69, 0.26 |
+| Turkish | 76.5% / 0.7% | 0.21, 0.51 |
+| Bulgarian | 67.2% / 0.5% | 0.36, 0.30 |
+| Macedonian | 66.4% / 0.2% | 0.16, 0.85 |
+
+Real corrected typos of English (GitHub): 83.2% fixed right and 2.7% wrongly, before 77.9% and 7.5%.

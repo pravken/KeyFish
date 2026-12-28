@@ -1192,7 +1192,7 @@ class SettingsForm : Form
             tHints = Toggle(Hints), Hint(sampleTyped, sampleWord, FixKeyName()));
         DictionaryRow(page, ref y);
         Row(page, ref y, L.T("Исправлять опечатки", "Fix typos"),
-            L.T("Экспериментальная функция. Использует проверку орфографии Windows: пирвет → привет.", "Experimental. Uses Windows spell checking: recieve → receive."), tTypos = Toggle(Typos),
+            L.T("Слово с опечаткой заменяется после пробела, если KeyFish уверен в исправлении: пирвет → привет. Работает без доступа к сети.", "A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline."), tTypos = Toggle(Typos),
             Typing(typoTyped, typoWord));
         SpellerRows(page, ref y);
         ChoicesRows(page, ref y);
@@ -1218,14 +1218,15 @@ class SettingsForm : Form
             tChoices = Toggle(WordChoices), ChoicesPicture());
     }
 
-    // The languages Windows has no spell checker for: what that means for typos, and a button to where it is installed.
+    // The languages Windows has no spell checker for and that need it (Russian: its forms are too many for our lists; and
+    // those KeyFish has no typo rule for): what that means for typos, and a button to where it is installed.
     // KeyFish can't install it: that takes an administrator
     void SpellerRows(Control page, ref int y)
     {
         var missing = KeyboardWatcher.WithoutSpeller(InstalledLayouts);
         foreach (bool own in new[] { true, false })
         {
-            var layouts = missing.Where(t => TypoFixer.Knows(t.Lang) == own).ToList();
+            var layouts = missing.Where(t => own ? t.Lang == "ru" : !TypoFixer.Knows(t.Lang)).ToList();
             if (layouts.Count == 0) continue;
             var button = ColumnButton(L.T("Открыть параметры", "Open settings"));
             button.Click += (s, e) => { try { Process.Start("ms-settings:regionlanguage"); } catch { } };

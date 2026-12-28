@@ -37,7 +37,7 @@ Cancel	Anuluj
 Fix the keyboard layout as you type	Poprawiaj układ klawiatury podczas pisania
 Example: ghbdtn → привет, руддщ → hello. Replacements work only while this is on.	Przykład: ghbdtn → привет, руддщ → hello. Zamienniki działają tylko przy włączonej opcji.
 Fix typos	Poprawiaj literówki
-Experimental. Uses Windows spell checking: recieve → receive.	Funkcja eksperymentalna. Korzysta ze sprawdzania pisowni Windows.
+A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline.	Słowo z literówką jest zastępowane po spacji, jeśli KeyFish jest pewien poprawki: recieve → receive. Działa bez dostępu do sieci.
 Don't correct in games and full-screen apps	Nie poprawiaj w grach i aplikacjach pełnoekranowych
 Undo auto-correction with Ctrl+Z	Cofanie autokorekty skrótem Ctrl+Z
 Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual.	Działa zaraz po korekcie, jak Pause. Kolejne naciśnięcie Ctrl+Z działa w aplikacji jak zwykle.

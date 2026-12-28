@@ -37,7 +37,7 @@ Cancel	Откажи
 Fix the keyboard layout as you type	Исправљај распоред током куцања
 Example: ghbdtn → привет, руддщ → hello. Replacements work only while this is on.	Пример: ghbdtn → привет, руддщ → hello. Замене раде само када је ова опција укључена.
 Fix typos	Исправљај словне грешке
-Experimental. Uses Windows spell checking: recieve → receive.	Експериментална функција. Користи проверу правописа у Windows-у.
+A misspelled word is replaced after the space when KeyFish is sure of the fix: recieve → receive. Works offline.	Реч са словном грешком замењује се после размака ако је KeyFish сигуран у исправку: recieve → receive. Ради без приступа мрежи.
 Don't correct in games and full-screen apps	Не исправљај у играма и апликацијама преко целог екрана
 Undo auto-correction with Ctrl+Z	Поништавање аутоматске исправке пречицом Ctrl+Z
 Works right after a correction, as Pause does. Pressing Ctrl+Z again works in the app as usual.	Делује одмах после исправке, као Pause. Поновни притисак на Ctrl+Z ради у апликацији као и обично.

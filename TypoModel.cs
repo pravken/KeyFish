@@ -15,18 +15,13 @@ public class TypoModel
 
     const string Names = "score lead length lf own lc kc cl cmin cper rank nsug sug1 only vow voiced soft dbl nears far swap miss extra multi first last tsya corp corpr";
 
-    readonly double threshold, start, total;
+    readonly double threshold, total;
     readonly double[] rank;
-    // The trees one after another. feature -1: a leaf, its value is in limit
-    readonly List<int> roots = new List<int>();
-    readonly sbyte[] feature;
-    readonly double[] limit;
-    readonly short[] left, right;
+    readonly TypoTrees trees = new TypoTrees();
     readonly Table words, together;
 
     public TypoModel(IEnumerable<string> lines)
     {
-        var f = new List<sbyte>(); var l = new List<double>(); var a = new List<short>(); var b = new List<short>();
         Table table = null;
         foreach (string line in lines)
         {
@@ -39,30 +34,18 @@ public class TypoModel
             {
                 case "features": if (rest != Names) throw new FormatException("typo model: other features"); break;
                 case "threshold": threshold = Number(rest); break;
-                case "start": start = Number(rest); break;
+                case "start": trees.Start = Number(rest); break;
                 case "total": total = Number(rest); break;
                 case "rank": rank = Array.ConvertAll(rest.Split(' '), Number); break;
                 case "words": table = words = new Table(int.Parse(rest, CultureInfo.InvariantCulture)); break;
                 case "together": table = together = new Table(int.Parse(rest, CultureInfo.InvariantCulture)); break;
-                case "tree":
-                    roots.Add(f.Count);
-                    foreach (string node in rest.Split(' '))
-                    {
-                        bool leaf = node[0] == '=';
-                        string[] p = leaf ? null : node.Split(',');
-                        f.Add(leaf ? (sbyte)-1 : sbyte.Parse(p[0], CultureInfo.InvariantCulture));
-                        l.Add(Number(leaf ? node.Substring(1) : p[1]));
-                        a.Add(leaf ? (short)0 : short.Parse(p[2], CultureInfo.InvariantCulture));
-                        b.Add(leaf ? (short)0 : short.Parse(p[3], CultureInfo.InvariantCulture));
-                    }
-                    break;
+                case "tree": trees.Add(rest); break;
             }
         }
-        if (rank == null || rank.Length != 10 || words == null || together == null || roots.Count == 0) throw new FormatException("typo model: incomplete");
-        feature = f.ToArray(); limit = l.ToArray(); left = a.ToArray(); right = b.ToArray();
+        if (rank == null || rank.Length != 10 || words == null || together == null || trees.Empty) throw new FormatException("typo model: incomplete");
     }
 
-    static double Number(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
+    static double Number(string s) { return TypoTrees.Number(s); }
 
     // How often Wikipedia has the word; 0: hardly ever
     public double Met(string word)
@@ -84,17 +67,7 @@ public class TypoModel
     }
 
     // To fix the word, or to leave it as it is. Above 0: fix
-    public double Decide(double[] x)
-    {
-        double sum = start;
-        foreach (int root in roots)
-        {
-            int i = root;
-            while (feature[i] >= 0) i = root + (x[feature[i]] <= limit[i] ? left[i] : right[i]);
-            sum += limit[i];
-        }
-        return sum - threshold;
-    }
+    public double Decide(double[] x) { return trees.Sum(x) - threshold; }
 
     // Sorted words of Russian letters, a byte a letter, each with a number. A dictionary would take five times the memory
     class Table
@@ -133,6 +106,47 @@ public class TypoModel
             }
             return -1;
         }
+    }
+}
+
+// Many small decision trees, their answers added up
+public class TypoTrees
+{
+    // One after another. feature -1: a leaf, its value is in limit
+    readonly List<int> roots = new List<int>();
+    readonly List<sbyte> feature = new List<sbyte>();
+    readonly List<double> limit = new List<double>();
+    readonly List<short> left = new List<short>(), right = new List<short>();
+    public double Start;
+
+    public bool Empty { get { return roots.Count == 0; } }
+
+    public static double Number(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
+
+    public void Add(string tree)
+    {
+        roots.Add(feature.Count);
+        foreach (string node in tree.Split(' '))
+        {
+            bool leaf = node[0] == '=';
+            string[] p = leaf ? null : node.Split(',');
+            feature.Add(leaf ? (sbyte)-1 : sbyte.Parse(p[0], CultureInfo.InvariantCulture));
+            limit.Add(Number(leaf ? node.Substring(1) : p[1]));
+            left.Add(leaf ? (short)0 : short.Parse(p[2], CultureInfo.InvariantCulture));
+            right.Add(leaf ? (short)0 : short.Parse(p[3], CultureInfo.InvariantCulture));
+        }
+    }
+
+    public double Sum(double[] x)
+    {
+        double sum = Start;
+        foreach (int root in roots)
+        {
+            int i = root;
+            while (feature[i] >= 0) i = root + (x[feature[i]] <= limit[i] ? left[i] : right[i]);
+            sum += limit[i];
+        }
+        return sum;
     }
 }
 

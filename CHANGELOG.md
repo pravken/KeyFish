@@ -1,3 +1,12 @@
+2.10.0 2026-12-28
+New:
+• Typos are fixed in 13 more languages without Windows spell checking: Ukrainian, Belarusian, Bulgarian, Macedonian, German, French, Spanish, Italian, Portuguese, Polish, Czech, Turkish, Greek
+• A missed space in English ("alot") and a missed apostrophe in English, French, Italian, Ukrainian and Belarusian ("dont") are fixed
+Fixed:
+• Text hotkeys such as Shift+F3 did not reach an app turned off in the exclusions, such as a remote desktop
+Improved:
+• Typo fixing in English finds more typos and picks a wrong word less often
+
 2.9.0 2026-12-19
 New:
 • Word variants on a click: a click on a misspelled word shows up to three variants above it (turn it on in Settings)

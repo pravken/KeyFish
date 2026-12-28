@@ -3,29 +3,19 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 
-// Typo fixes for the languages the rule was measured on (tests\TypoBench.cs): Russian and English. What the user meant
-// is a word up to two slips away, weighed by how frequent it is and how likely those slips are on this keyboard; or all
-// the letters are one key aside, because a hand rested there. Windows' spell checker says which words are right.
-// Other languages keep the older rule, SpellService.Fix. Not thread-safe: called under one lock
+// Typo fixes. What the user meant is a word up to two slips away, weighed by how frequent it is and how likely those slips
+// are; whether to fix the word at all was learned from corrected typos: TypoModel for Russian, TypoRule for the other
+// languages (tools\typos). Or all the letters are one key aside, because a hand rested there. Languages without either
+// keep the older rule, SpellService.Fix. Not thread-safe: called under one lock
 public class TypoFixer
 {
-    // Chosen by TypoBench, so that about one right word in a thousand is spoilt
-    class Limits
-    {
-        public double Floor, Lead, HandCount;   // HandCount: the logarithm of how frequent a word typed by a hand aside must be
-        public double PerLetter = 1, Alone = 0.75, Prior = 1;   // what a letter of the word and the lead over the second best are worth; Prior: the weight of frequency
-        public bool Suggest;                    // ask Windows for words our list lacks: many in Russian, in English they only tell names and common misspellings
-    }
-
-    static readonly Dictionary<string, Limits> Known = new Dictionary<string, Limits>
-    {
-        { "ru", new Limits { Floor = 9, Lead = 1, PerLetter = 0.75, Alone = 1, Prior = 0.8, HandCount = 5, Suggest = true } },
-        { "en", new Limits { Floor = 11, Lead = 0, HandCount = 0 } }
-    };
+    static readonly HashSet<string> Known = new HashSet<string> { "ru", "en", "uk", "be", "bg", "mk", "de", "fr", "es", "it", "pt", "pl", "cs", "tr", "el" };
+    // How frequent (the logarithm) a word typed by a hand aside must be. Measured for these two languages only
+    static readonly Dictionary<string, double> HandCount = new Dictionary<string, double> { { "ru", 5 }, { "en", 0 } };
     public const int Shortest = 3, HandShortest = 4;
     const int TwoSlips = 5;           // the shortest word two slips are looked for in
 
-    public static bool Knows(string lang) { return lang != null && Known.ContainsKey(lang); }
+    public static bool Knows(string lang) { return lang != null && Known.Contains(lang); }
 
     // Words of computers and chats that no dictionary has and that are a slip away from one it has ("mysql", "myself")
     static readonly HashSet<string> Jargon = new HashSet<string>((
@@ -53,9 +43,9 @@ public class TypoFixer
     // Windows has no spell checker for the language (a Windows component, often not installed on work computers): the
     // built-in word lists say which words are right. WithoutWindows: for the tests, as if there were none
     internal bool WithoutWindows = false;
-    // The lists know fewer words than Windows, so a fix must be surer, or rare right words would be spoilt: with these
+    // The lists know fewer words than Windows, so a Russian fix must be surer, or rare right words would be spoilt: with this
     // about as many are as with Windows (under one in a thousand), and a third fewer typos are fixed
-    const double ListsSurerRu = 1.25, ListsSurerEn = 3;
+    const double ListsSurerRu = 1.25;
     LangModel lists;
 
     bool IsRight(string word, string tag)
@@ -65,32 +55,9 @@ public class TypoFixer
         if (word.IndexOf('-') > 0) return Hyphened.IsMatch(word);
         if (lists.Lang == "ru" && Hyphen.IsMatch(word)) return false;   // the lists have these misspellings, too
         if (lists.Count(word) > 0) return true;
-        if (lists.Lang == "en") return English(word);
+        if (lists.Lang != "ru") return false;
         string plain = word.Replace('ё', 'е');
-        return (plain != word && lists.Count(plain) > 0) || (lists.Lang == "ru" && learned != null && learned.Met(plain) > 0);
-    }
-
-    // The list has fewer forms than the dictionary of Windows: "configurations" is right if "configuration" is
-    static readonly string[] Endings = { "s", "es", "ed", "d", "ing", "er", "ers", "r", "rs", "ly", "'s", "able", "ness", "ment", "ments", "ation", "ations", "ize", "ized", "izes", "izing" },
-        Beginnings = { "un", "re", "dis", "non", "pre", "over", "sub", "multi", "inter" };
-
-    bool English(string word)
-    {
-        foreach (string b in Beginnings) if (word.Length >= b.Length + 4 && word.StartsWith(b, StringComparison.Ordinal) && (lists.Count(word.Substring(b.Length)) > 0 || Stem(word.Substring(b.Length)))) return true;
-        return Stem(word);
-    }
-
-    bool Stem(string word)
-    {
-        foreach (string e in Endings)
-        {
-            int n = word.Length - e.Length;
-            if (n < 3 || !word.EndsWith(e, StringComparison.Ordinal)) continue;
-            string stem = word.Substring(0, n);
-            if (lists.Count(stem) > 0 || (e[0] != 's' && lists.Count(stem + "e") > 0) || (n > 3 && e[0] != 's' && stem[n - 1] == stem[n - 2] && lists.Count(stem.Substring(0, n - 1)) > 0)) return true;
-            if ((e == "es" || e == "ed" || e == "er") && stem[n - 1] == 'i' && lists.Count(stem.Substring(0, n - 1) + "y") > 0) return true;
-        }
-        return false;
+        return (plain != word && lists.Count(plain) > 0) || (learned != null && learned.Met(plain) > 0);
     }
 
     // For "Why wasn't it corrected?": a word left alone because it is right
@@ -103,7 +70,7 @@ public class TypoFixer
 
     void UseLists(string tag, LangModel model)
     {
-        lists = !WithoutWindows && spell.Has(tag) ? null : model.Lang == "ru" ? Wide(model) : model;
+        lists = !WithoutWindows && spell.Has(tag) ? null : model.Lang == "ru" ? Wide(model) : RuleFor(model).Right.Words;
     }
 
     static readonly Regex Hyphened = new Regex("^[а-яё]+-(то|нибудь|либо)$|^из-(за|под)$");
@@ -116,62 +83,139 @@ public class TypoFixer
     // word: lower case, letters only. null: right as it is, or nothing certain enough
     public string Fix(string word, string tag, LangModel model, LayoutTable layout)
     {
-        Limits limits;
-        if (model == null || layout == null || word.Length < Shortest || word.Length > 40 || !Known.TryGetValue(model.Lang, out limits)) return null;
-        if (!AllLetters(word)) return null;
+        if (model == null || layout == null || word.Length < Shortest || word.Length > 40 || !Knows(model.Lang) || !AllLetters(word)) return null;
         UseLists(tag, model);
-        if (Jargon.Contains(word) || Drawn.IsMatch(word) || IsRight(word, tag)) return null;
-        bool russian = model.Lang == "ru";
-        var words = russian ? Wide(model) : model;
-        if (russian)
-        {
-            string hyphened = Hyphen.Replace(word, "$1$3-$2$4");
-            if (hyphened != word && IsRight(hyphened, tag)) return hyphened;
-        }
-        // "неможет": the space is missing. Before the prefixes, as "не" is one of them
-        int space = !russian || learned == null ? 0 : learned.SpaceIn(word.Replace('ё', 'е'));
-        if (space > 0 && IsRight(word.Substring(0, space), tag) && IsRight(word.Substring(space), tag) && !Capitals(word, Suggestions(word, tag))) return word.Substring(0, space) + " " + word.Substring(space);
-        if (russian) foreach (string p in Prefixes) if (word.Length >= p.Length + 4 && word.StartsWith(p, StringComparison.Ordinal) && words.Count(word.Substring(p.Length)) > 0) return null;
+        if (Jargon.Contains(word) || Drawn.IsMatch(word)) return null;
+        string whole = model.Lang == "ru" ? null : Whole(word, tag, model);
+        if (whole != null) return whole;
+        if (IsRight(word, tag)) return null;
         UseLayout(layout);
-        int far = word.Length >= TwoSlips ? 2 : 1;
-        if (russian && learned != null) return ByModel(word, tag, words, far);
-        // The larger list has misspellings too ("вобще"): only the frequent ones count as words of their own
-        long typedCount = words.Count(word);
-        double own = Math.Log((typedCount < words.Rare ? 0 : typedCount) / 3.0 + 1);
-        Func<string, Candidate> weigh = w => new Candidate { Word = w, Score = limits.Prior * Math.Log(Frequency(words, w, russian) / 3 + 1) - own - Cost(w, word, russian) };
-        var found = new List<Candidate>();
-        foreach (string w in words.WithinSlips(word, far)) if (AllLetters(w)) found.Add(weigh(w));
-        var suggestions = limits.Suggest ? Suggestions(word, tag) : null;
-        if (limits.Suggest)
-            foreach (string s in suggestions)
-            {
-                string w = s.ToLowerInvariant();
-                int d = SpellService.Distance(word, w);
-                if (d < 1 || d > far || !AllLetters(w) || words.Count(w) > 0) continue;
-                found.Add(weigh(w));
-            }
-        found.Sort((a, b) => b.Score.CompareTo(a.Score));
-        // The best two that are words in lower case: the list has scraps, and a name isn't what was meant
-        Candidate best = null;
-        double second = -99;
-        foreach (var c in found)
-        {
-            if (best != null && c.Word == best.Word) continue;
-            if (!IsRight(c.Word, tag)) continue;
-            if (best == null) { best = c; continue; }
-            second = c.Score;
-            break;
-        }
-        double lead = best == null ? 0 : best.Score - second;
-        double over = best == null ? -99 : best.Score + limits.Alone * Math.Min(lead, 8) - limits.Floor + limits.PerLetter * Math.Min(word.Length, 12);
-        bool certain = best != null && lead >= limits.Lead && over >= (lists == null ? 0 : ListsSurerEn);
-        if (!certain && word.Length < TwoSlips) return null;
-        if (suggestions == null) suggestions = Suggestions(word, tag);
+        if (model.Lang != "ru") return ByRule(word, tag, model);
+        var words = Wide(model);
+        string hyphened = Hyphen.Replace(word, "$1$3-$2$4");
+        if (hyphened != word && IsRight(hyphened, tag)) return hyphened;
+        // "неможет": the space is missing. Before the prefixes, as "не" is one of them
+        int space = learned.SpaceIn(word.Replace('ё', 'е'));
+        if (space > 0 && IsRight(word.Substring(0, space), tag) && IsRight(word.Substring(space), tag) && !Capitals(word, Suggestions(word, tag))) return word.Substring(0, space) + " " + word.Substring(space);
+        foreach (string p in Prefixes) if (word.Length >= p.Length + 4 && word.StartsWith(p, StringComparison.Ordinal) && words.Count(word.Substring(p.Length)) > 0) return null;
+        return ByModel(word, tag, words, word.Length >= TwoSlips ? 2 : 1);
+    }
+
+    const int Apostrophe = 40;
+    // Windows' first suggestion is the same word: so much less certainty will do
+    const double First = 1;
+    static readonly HashSet<string> Joined = new HashSet<string> { "en", "uk", "be", "fr", "it" };
+    // "alot", "dont": a space or an apostrophe is missing. The number says where it goes, 40 more: an apostrophe. Our lists
+    // have some of these as words, so only Windows is asked whether the word is right
+    string Whole(string word, string tag, LangModel model)
+    {
+        var together = RuleFor(model).Together;
+        int at = together == null ? 0 : (int)together.Words.Count(word);
+        if (at == 0 || (!WithoutWindows && spell.Has(tag) && spell.IsRight(word, tag))) return null;
+        bool apostrophe = at > Apostrophe;
+        if (apostrophe) at -= Apostrophe;
+        else if (Capitals(word, Suggestions(word, tag))) return null;
+        string whole = word.Substring(0, at) + (apostrophe ? "'" : " ") + word.Substring(at);
+        return model.Lang == "en" && whole.StartsWith("i'", StringComparison.Ordinal) ? "I" + whole.Substring(1) : whole;
+    }
+
+    // The other languages: the same with or without Windows' spell checker, which only tells more words to leave alone
+    string ByRule(string word, string tag, LangModel model)
+    {
+        double sure;
+        string best = Likeliest(word, model, out sure);
+        if (best == null || sure <= -First || (model.Lang == "en" && British(word, best))) return null;
+        var suggestions = Suggestions(word, tag);
         if (Capitals(word, suggestions)) return null;
-        if (certain) return British(word, best.Word) ? null : best.Word;
-        // A misspelling so common that our list has it ("adress", "occured") scores as a word; Windows has one answer to it
-        string only = suggestions.Count == 1 ? suggestions[0] : null;
-        return only != null && AllLetters(only) && only == only.ToLowerInvariant() && SpellService.Distance(word, only) <= far && words.Count(only) > 0 && !British(word, only) ? only : null;
+        if (suggestions.Count > 0 && suggestions[0] == best) sure += First;
+        return sure > 0 ? best : null;
+    }
+
+    internal string Likeliest(string word, LangModel model, out double sure)
+    {
+        sure = -99;
+        var r = RuleFor(model);
+        // Greek without its accents is written on purpose; a letter of another language isn't a slip
+        if (r.Right.Has(word) || (model.Lang == "el" && model.Count(word) > 0) || !r.Knows(word)) return null;
+        var found = Ranked(word, model, r, word.Length >= TwoSlips ? 2 : 1);
+        if (found.Count == 0) return null;
+        var best = found[0];
+        double worst, worstMeant, letters = r.Letters.Of(word, out worst), met = r.Right.Met(best.Word);
+        var x = new double[TypoRule.Count];
+        x[TypoRule.Score] = best.Score;
+        x[TypoRule.Lead] = found.Count == 1 ? 12 : Math.Min(12, best.Score - found[1].Score);
+        x[TypoRule.Length] = word.Length;
+        x[TypoRule.Frequency] = best.Frequency;
+        x[TypoRule.Own] = Math.Log(Listed(model, word) * r.Scale + 1);
+        x[TypoRule.Keyed] = best.Keyed;
+        x[TypoRule.Letters] = letters - r.Letters.Of(best.Word, out worstMeant);
+        x[TypoRule.WorstLetter] = worst;
+        x[TypoRule.PerLetter] = letters / (word.Length + 1);
+        TypoRule.Slip(best.Word, word, Near, x);
+        x[TypoRule.CorpusRatio] = -Math.Log(met + 1);
+        x[TypoRule.Plural] = word.EndsWith("s", StringComparison.Ordinal) && Listed(model, word.Substring(0, word.Length - 1)) > 0 ? 1 : 0;
+        x[TypoRule.OnlyS] = best.Word == word + "s" || word == best.Word + "s" ? 1 : 0;
+        x[TypoRule.Corpus] = best.Frequency - Math.Log(met + 1);
+        sure = r.Rule.Decide(x, model.Lang);
+        return best.Word;
+    }
+
+    // The built-in list only: the extended dictionary has misspellings too
+    static long Listed(LangModel model, string word)
+    {
+        long n = model.Count(word);
+        return n < model.Rare ? 0 : model.HasFrequencies ? n : Math.Min(n, 1);   // a list without frequencies: every word alike
+    }
+
+    // The right words the typed one may stand for, the likeliest first
+    List<Candidate> Ranked(string word, LangModel model, LangRule r, int far)
+    {
+        var found = new List<Candidate>();
+        foreach (string w in r.Right.Words.WithinSlips(word, far))
+        {
+            if (!AllLetters(w)) continue;
+            double frequency = Math.Log(Listed(model, w) * r.Scale / 3 + 1), byKeys = r.Rule.Price(w, word, false, Near), byLetters = r.Rule.Learned ? r.Rule.Price(w, word, true, Near) : 0;
+            found.Add(new Candidate { Word = w, Frequency = frequency, Learned = byLetters, Keyed = byKeys, Score = r.Rule.Weigh(frequency, Math.Log(r.Right.Met(w) + 1), byLetters, byKeys, w, word) });
+        }
+        found.Sort((a, b) => b.Score.CompareTo(a.Score));
+        return found;
+    }
+
+    // What the fixes in one language need. Read with its first unknown word
+    class LangRule
+    {
+        public TypoRule Rule;
+        public TypoWords Right, Together;   // Together: what lost a space or an apostrophe, for some languages
+        public LetterRuns Letters;
+        public double Scale = 1;   // the lists were counted over texts of different size: this brings them to one, as the rule knows them
+        public HashSet<char> Alphabet;
+
+        public bool Knows(string word)
+        {
+            foreach (char c in word) if (!Alphabet.Contains(c)) return false;
+            return true;
+        }
+    }
+    readonly Dictionary<string, LangRule> rules = new Dictionary<string, LangRule>();
+    TypoRule shared;   // of all the languages but English
+
+    LangRule RuleFor(LangModel model)
+    {
+        LangRule r;
+        if (rules.TryGetValue(model.Lang, out r)) return r;
+        r = new LangRule { Right = new TypoWords(model.Lang, Detector.TypoWordLines(model.Lang)), Letters = new LetterRuns(model) };
+        r.Alphabet = new HashSet<char>(r.Right.Words.Letters);
+        r.Rule = model.Lang == "en" ? new TypoRule(Detector.TypoRuleLines("en")) : shared ?? (shared = new TypoRule(Detector.TypoRuleLines("any")));
+        if (Joined.Contains(model.Lang)) r.Together = new TypoWords("together", Detector.TypoWordLines(model.Lang + "-together"));
+        if (model.Lang != "en" && model.HasFrequencies)
+        {
+            double sum = 0;
+            foreach (string w in model.Words()) sum += Listed(model, w);
+            r.Scale = 2e8 / sum;
+        }
+        rules[model.Lang] = r;
+        Detector.ReturnMemory();
+        return r;
     }
 
     // Windows knows the word with capitals: a name or a term (mysql, MySQL), not a typo
@@ -215,24 +259,14 @@ public class TypoFixer
         // evenRight: the user says it isn't the word they meant, so right words like it are looked for ("мечтают", "печатают")
         bool right = Jargon.Contains(word) || IsRight(word, tag);
         if (right && !evenRight) return list;
-        bool russian = model.Lang == "ru";
-        var words = russian ? Wide(model) : model;
         UseLayout(layout);
         string certain = Fix(word, tag, model, layout);   // a missed space or hyphen, too
         if (certain != null) list.Add(certain);
         var suggestions = Suggestions(word, tag);
         var lower = suggestions.ConvertAll(s => s.ToLowerInvariant());
         int far = !right && word.Length >= 11 ? 4 : !right && word.Length >= 8 ? 3 : word.Length >= TwoSlips ? 2 : 1;   // further than a fix goes: the user decides
-        List<Candidate> found;
         HashSet<string> names;
-        if (russian && learned != null) found = Ranked(word, lower, words, far, out names);
-        else
-        {
-            found = new List<Candidate>();
-            foreach (string w in words.WithinSlips(word, far))
-                if (w != word && AllLetters(w)) found.Add(new Candidate { Word = w, Score = Known[model.Lang].Prior * Math.Log(Frequency(words, w, russian) / 3 + 1) - Cost(w, word, russian) });
-            found.Sort((a, b) => b.Score.CompareTo(a.Score));
-        }
+        var found = model.Lang == "ru" ? Ranked(word, lower, Wide(model), far, out names) : Ranked(word, model, RuleFor(model), far);
         foreach (var c in found)
         {
             if (list.Count >= count) break;
@@ -362,7 +396,6 @@ public class TypoFixer
         if (!modelRead)
         {
             modelRead = made = true;
-            // Without the file the rule does the work, as in the other language
             var read = new TypoModel(Detector.TypoLines(model.Lang));
             byLetter = new LetterModel(wide ?? model);
             learned = read;
@@ -418,13 +451,6 @@ public class TypoFixer
         return a != b && places.TryGetValue(a, out p) && places.TryGetValue(b, out q) && Math.Abs(p[0] - q[0]) <= 1 && Math.Abs(p[1] - q[1]) <= 1.01;
     }
 
-    // The price of the slips that turn the meant word into the typed one, in logarithms: the likelier, the cheaper. The
-    // first letter is seldom wrong
-    double Cost(string meant, string typed, bool russian)
-    {
-        return russian ? (Cost(meant, typed) + LearnedCost(meant, typed)) / 2 : Cost(meant, typed);
-    }
-
     // How often Russian letters are really mixed up, missed and added: spelling ("о" and "а", "ь" missed, "нн") as well as
     // the keyboard. Counted over some 2,700 corrected typos of ai-forever/spellcheck_benchmark (MIT); minus the logarithm of the
     // probability, six steps to a unit, from "(" up
@@ -478,6 +504,8 @@ public class TypoFixer
         return d[n, m];
     }
 
+    // The price of the slips that turn the meant word into the typed one, in logarithms: the likelier, the cheaper. The
+    // first letter is seldom wrong
     double Cost(string meant, string typed)
     {
         int n = meant.Length, m = typed.Length;
@@ -523,8 +551,8 @@ public class TypoFixer
     // after the word stay: "ротань," is "привет,"
     public string HandAside(List<KeyStroke> keys, string typed, string tag, LangModel model, LayoutTable layout)
     {
-        Limits limits;
-        if (model == null || keys.Count != typed.Length || keys.Count < HandShortest || keys.Count > 40 || !Known.TryGetValue(model.Lang, out limits)) return null;
+        double enough;
+        if (model == null || keys.Count != typed.Length || keys.Count < HandShortest || keys.Count > 40 || !HandCount.TryGetValue(model.Lang, out enough)) return null;
         UseLists(tag, model);
         string best = null;
         double sure = -1;
@@ -539,7 +567,7 @@ public class TypoFixer
                     {
                         long n = model.Count(word);
                         double s = Math.Log(n + 1.0);
-                        if (n == 0 || s <= sure || s < limits.HandCount || !IsRight(word, tag)) continue;
+                        if (n == 0 || s <= sure || s < enough || !IsRight(word, tag)) continue;
                         sure = s;
                         best = word + typed.Substring(body.Length);
                     }
